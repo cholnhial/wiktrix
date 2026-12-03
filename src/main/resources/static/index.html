@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Live Edits</title>
+  <style>
+    :root {
+      --bg: #fafaf9; --panel: #ffffff; --text: #1c1917; --muted: #78716c;
+      --line: #e7e5e4; --accent: #15803d; --add: #15803d; --remove: #b91c1c;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0c0a09; --panel: #1c1917; --text: #fafaf9; --muted: #a8a29e;
+        --line: #292524; --accent: #4ade80; --add: #4ade80; --remove: #f87171;
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text);
+      font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    main { max-width: 760px; margin: 0 auto; padding: 32px 16px; }
+    h1 { font-size: 24px; margin: 0 0 4px; }
+    p.lead { margin: 0 0 24px; color: var(--muted); }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px; }
+    select, button { font: inherit; padding: 8px 12px; border-radius: 8px;
+      border: 1px solid var(--line); background: var(--panel); color: var(--text); }
+    button { cursor: pointer; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
+    button:disabled { opacity: .45; cursor: default; }
+    .status { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+      background: var(--muted); margin-right: 6px; }
+    .live .dot { background: var(--accent); }
+    ol { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line);
+      border-radius: 12px; background: var(--panel); overflow: hidden; }
+    li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px;
+      padding: 10px 14px; border-top: 1px solid var(--line); animation: in .3s ease-out; }
+    li:first-child { border-top: 0; }
+    li a { color: var(--text); text-decoration: none; font-weight: 600;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    li a:hover { text-decoration: underline; }
+    .meta { color: var(--muted); font-size: 13px; }
+    .size { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; }
+    .size.add { color: var(--add); } .size.remove { color: var(--remove); }
+    .badge { font-size: 11px; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line); margin-left: 6px; }
+    .empty { padding: 24px; text-align: center; color: var(--muted); }
+    @keyframes in { from { background: color-mix(in srgb, var(--accent) 12%, transparent); } }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Live Edits</h1>
+  <p class="lead">Every edit on a Wikipedia, as it happens. Streamed with stream-source on virtual threads.</p>
+
+  <div class="controls">
+    <select id="wiki" aria-label="Wiki">
+      <option value="enwiki">English Wikipedia</option>
+      <option value="dewiki">German Wikipedia</option>
+      <option value="frwiki">French Wikipedia</option>
+      <option value="eswiki">Spanish Wikipedia</option>
+      <option value="jawiki">Japanese Wikipedia</option>
+      <option value="wikidatawiki">Wikidata</option>
+      <option value="commonswiki">Wikimedia Commons</option>
+    </select>
+    <button id="start" class="primary">Start</button>
+    <button id="stop" disabled>Stop</button>
+    <span id="status" class="status"><span class="dot"></span><span id="count">0</span> edits</span>
+  </div>
+
+  <ol id="edits"><li class="empty">Pick a wiki and press Start.</li></ol>
+</main>
+
+<script>
+  const list = document.getElementById('edits');
+  const count = document.getElementById('count');
+  const status = document.getElementById('status');
+  const startButton = document.getElementById('start');
+  const stopButton = document.getElementById('stop');
+  let source = null;
+  let total = 0;
+
+  function start() {
+    stop();
+    total = 0;
+    count.textContent = '0';
+    list.innerHTML = '<li class="empty">Waiting for the next edit…</li>';
+    source = new EventSource('/edits?wiki=' + encodeURIComponent(document.getElementById('wiki').value));
+    source.onmessage = (event) => show(JSON.parse(event.data));
+    status.classList.add('live');
+    startButton.disabled = true;
+    stopButton.disabled = false;
+  }
+
+  function stop() {
+    if (source) source.close();   // the server sees the next write fail and closes its Wikipedia connection
+    source = null;
+    status.classList.remove('live');
+    startButton.disabled = false;
+    stopButton.disabled = true;
+  }
+
+  function show(edit) {
+    list.querySelector('.empty')?.remove();
+    const item = document.createElement('li');
+    const link = document.createElement('a');
+    link.href = edit.url;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.textContent = edit.title;
+    const size = document.createElement('span');
+    size.className = 'size ' + (edit.sizeChange >= 0 ? 'add' : 'remove');
+    size.textContent = (edit.sizeChange > 0 ? '+' : '') + edit.sizeChange;
+    const meta = document.createElement('span');
+    meta.className = 'meta';
+    meta.textContent = edit.user + ' · ' + edit.type;
+    if (edit.bot) {
+      const badge = document.createElement('span');
+      badge.className = 'badge';
+      badge.textContent = 'bot';
+      meta.append(badge);
+    }
+    item.append(link, size, meta);
+    list.prepend(item);
+    while (list.children.length > 50) list.lastElementChild.remove();
+    count.textContent = ++total;
+  }
+
+  startButton.addEventListener('click', start);
+  stopButton.addEventListener('click', stop);
+</script>
+</body>
+</html>
