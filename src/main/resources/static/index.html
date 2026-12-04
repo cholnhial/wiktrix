@@ -4,48 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Live Edits</title>
-  <style>
-    :root {
-      --bg: #fafaf9; --panel: #ffffff; --text: #1c1917; --muted: #78716c;
-      --line: #e7e5e4; --accent: #15803d; --add: #15803d; --remove: #b91c1c;
-    }
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg: #0c0a09; --panel: #1c1917; --text: #fafaf9; --muted: #a8a29e;
-        --line: #292524; --accent: #4ade80; --add: #4ade80; --remove: #f87171;
-      }
-    }
-    * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--text);
-      font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
-    main { max-width: 760px; margin: 0 auto; padding: 32px 16px; }
-    h1 { font-size: 24px; margin: 0 0 4px; }
-    p.lead { margin: 0 0 24px; color: var(--muted); }
-    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px; }
-    select, button { font: inherit; padding: 8px 12px; border-radius: 8px;
-      border: 1px solid var(--line); background: var(--panel); color: var(--text); }
-    button { cursor: pointer; }
-    button.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
-    button:disabled { opacity: .45; cursor: default; }
-    .status { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
-    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%;
-      background: var(--muted); margin-right: 6px; }
-    .live .dot { background: var(--accent); }
-    ol { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line);
-      border-radius: 12px; background: var(--panel); overflow: hidden; }
-    li { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px;
-      padding: 10px 14px; border-top: 1px solid var(--line); animation: in .3s ease-out; }
-    li:first-child { border-top: 0; }
-    li a { color: var(--text); text-decoration: none; font-weight: 600;
-      overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    li a:hover { text-decoration: underline; }
-    .meta { color: var(--muted); font-size: 13px; }
-    .size { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; }
-    .size.add { color: var(--add); } .size.remove { color: var(--remove); }
-    .badge { font-size: 11px; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line); margin-left: 6px; }
-    .empty { padding: 24px; text-align: center; color: var(--muted); }
-    @keyframes in { from { background: color-mix(in srgb, var(--accent) 12%, transparent); } }
-  </style>
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <main>
@@ -64,29 +23,50 @@
     </select>
     <button id="start" class="primary">Start</button>
     <button id="stop" disabled>Stop</button>
-    <span id="status" class="status"><span class="dot"></span><span id="count">0</span> edits</span>
+    <span id="status" class="status"><span class="dot"></span><span id="state">Ready</span> · <span id="count">0</span> edits</span>
   </div>
 
-  <ol id="edits"><li class="empty">Pick a wiki and press Start.</li></ol>
+  <ol id="edits" class="edits"><li class="empty">Pick a wiki and press Start.</li></ol>
 </main>
 
 <script>
   const list = document.getElementById('edits');
   const count = document.getElementById('count');
   const status = document.getElementById('status');
+  const state = document.getElementById('state');
   const startButton = document.getElementById('start');
   const stopButton = document.getElementById('stop');
   let source = null;
   let total = 0;
 
+  function setState(name, text) {
+    status.className = 'status ' + name;
+    state.textContent = text;
+  }
+
+  function message(text) {
+    if (total === 0) list.innerHTML = '<li class="empty">' + text + '</li>';
+  }
+
   function start() {
     stop();
     total = 0;
     count.textContent = '0';
-    list.innerHTML = '<li class="empty">Waiting for the next edit…</li>';
+    setState('connecting', 'Connecting…');
+    message('Connecting to Wikipedia…');
     source = new EventSource('/edits?wiki=' + encodeURIComponent(document.getElementById('wiki').value));
+    source.onopen = () => setState('live', 'Live');   // the server sends nothing until the first edit
     source.onmessage = (event) => show(JSON.parse(event.data));
-    status.classList.add('live');
+    source.onerror = () => {
+      if (source.readyState === EventSource.CLOSED) {   // the server answered with an error, so the browser gave up
+        stop();
+        setState('error', 'Couldn’t connect');
+        message('Couldn’t connect to Wikipedia. Check the server log.');
+      }
+      else {                                            // the stream dropped, and the browser retries on its own
+        setState('connecting', 'Reconnecting…');
+      }
+    };
     startButton.disabled = true;
     stopButton.disabled = false;
   }
@@ -94,7 +74,7 @@
   function stop() {
     if (source) source.close();   // the server sees the next write fail and closes its Wikipedia connection
     source = null;
-    status.classList.remove('live');
+    setState('', total > 0 ? 'Stopped' : 'Ready');
     startButton.disabled = false;
     stopButton.disabled = true;
   }

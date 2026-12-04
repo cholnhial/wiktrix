@@ -1,10 +1,17 @@
 package dev.danvega.liveedits;
 
 import io.spring.streamsource.Source;
+import io.spring.streamsource.task.SourceTask;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import tools.jackson.databind.json.JsonMapper;
+
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+
+import static java.nio.charset.StandardCharsets.UTF_8;
 
 /**
  * Opens the public Wikimedia recent changes stream: every edit on every wiki, live.
@@ -25,15 +32,18 @@ class WikipediaClient {
     }
 
     Source<Edit> edits() {
-        return restClient.get()
-                .uri("/recentchange")
-                .accept(MediaType.TEXT_EVENT_STREAM)
-                .exchange((request, response) -> {
-                    if (!response.getStatusCode().is2xxSuccessful()) {
-                        response.close();
-                        throw new IllegalStateException("Wikipedia stream returned " + response.getStatusCode());
-                    }
-                    return new EditSource(response.getBody(), json);
-                }, false);   // false: keep the response open, the Source closes it
+        return SourceTask.<Edit>fromProducer(sink -> {
+            InputStream body = restClient.get()
+                    .uri("/recentchange")
+                    .accept(MediaType.APPLICATION_JSON)    // one edit per line, as plain JSON
+                    .retrieve()
+                    .body(InputStream.class);
+            try (var reader = new BufferedReader(new InputStreamReader(body, UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) {     // blocks until the next edit arrives
+                    sink.send(Edit.from(json.readTree(line)));
+                }
+            }
+        }).start();
     }
 }
