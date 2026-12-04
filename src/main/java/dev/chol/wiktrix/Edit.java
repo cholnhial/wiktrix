@@ -1,4 +1,4 @@
-package dev.danvega.liveedits;
+package dev.chol.wiktrix;
 
 import tools.jackson.databind.JsonNode;
 

@@ -1,0 +1,25 @@
+[Unit]
+Description=Wiktrix (live Wikipedia edits as Matrix code rain)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=wiktrix
+Group=wiktrix
+WorkingDirectory=/opt/wiktrix
+EnvironmentFile=/opt/wiktrix/.env
+ExecStart=/opt/wiktrix/wiktrix
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+
+# Hardening: the app writes nothing; it only reads Wikimedia and talks to nginx.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

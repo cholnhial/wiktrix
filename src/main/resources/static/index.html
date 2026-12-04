@@ -2,111 +2,55 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Live Edits</title>
-  <link rel="stylesheet" href="styles.css">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Wiktrix · live Wikipedia edits as code rain</title>
+  <meta name="description" content="Watch edits to English Wikipedia fall as Matrix code rain, live. A stream-source demo.">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/share-tech-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/wiktrix.css">
 </head>
 <body>
-<main>
-  <h1>Live Edits</h1>
-  <p class="lead">Every edit on a Wikipedia, as it happens. Streamed with stream-source on virtual threads.</p>
+<canvas id="rain" aria-hidden="true"></canvas>
 
-  <div class="controls">
-    <select id="wiki" aria-label="Wiki">
-      <option value="enwiki">English Wikipedia</option>
-      <option value="dewiki">German Wikipedia</option>
-      <option value="frwiki">French Wikipedia</option>
-      <option value="eswiki">Spanish Wikipedia</option>
-      <option value="jawiki">Japanese Wikipedia</option>
-      <option value="wikidatawiki">Wikidata</option>
-      <option value="commonswiki">Wikimedia Commons</option>
-    </select>
-    <button id="start" class="primary">Start</button>
-    <button id="stop" disabled>Stop</button>
-    <span id="status" class="status"><span class="dot"></span><span id="state">Ready</span> · <span id="count">0</span> edits</span>
-  </div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="octocat" viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0016 8c0-4.42-3.58-8-8-8z"/></symbol>
+</svg>
 
-  <ol id="edits" class="edits"><li class="empty">Pick a wiki and press Start.</li></ol>
+<nav class="repos" aria-label="Source code">
+  <a href="https://github.com/danvega/stream-source-live-edits" target="_blank" rel="noopener">
+    <svg viewBox="0 0 16 16" aria-hidden="true"><use href="#octocat"/></svg>
+    <span><small>original</small>danvega/stream-source-live-edits</span>
+  </a>
+  <a href="https://github.com/cholnhial/wiktrix" target="_blank" rel="noopener">
+    <svg viewBox="0 0 16 16" aria-hidden="true"><use href="#octocat"/></svg>
+    <span><small>this fork</small>cholnhial/wiktrix</span>
+  </a>
+</nav>
+
+<main id="gate" class="gate">
+  <section class="panel" aria-labelledby="title">
+    <h1 id="title">WIKTRIX</h1>
+    <p>You're about to watch edits to English Wikipedia as they happen, live.</p>
+    <p>Each falling column is one edit, read top to bottom:</p>
+    <ol class="legend">
+      <li>the article title</li>
+      <li>the editor <span class="dim">(@name)</span></li>
+      <li>the change <span class="dim">(edit, new, log, categorize)</span></li>
+      <li>the bytes added or removed <span class="dim">(+1532, -87)</span></li>
+    </ol>
+    <p class="credit">A demo of Spring's
+      <a href="https://spring.io/blog/2026/12/01/stream-source-announcement" target="_blank" rel="noopener">stream-source</a>,
+      built on <a href="https://github.com/danvega/stream-source-live-edits" target="_blank" rel="noopener">Dan Vega's live-edits demo</a>.</p>
+  </section>
+
+  <button id="enter" class="enter" type="button">ENTER THE WIKTRIX</button>
+  <p class="hint">sound on · M to mute · Esc to exit</p>
 </main>
 
-<script>
-  const list = document.getElementById('edits');
-  const count = document.getElementById('count');
-  const status = document.getElementById('status');
-  const state = document.getElementById('state');
-  const startButton = document.getElementById('start');
-  const stopButton = document.getElementById('stop');
-  let source = null;
-  let total = 0;
+<p id="signal" class="signal" role="status" aria-live="polite" hidden></p>
 
-  function setState(name, text) {
-    status.className = 'status ' + name;
-    state.textContent = text;
-  }
-
-  function message(text) {
-    if (total === 0) list.innerHTML = '<li class="empty">' + text + '</li>';
-  }
-
-  function start() {
-    stop();
-    total = 0;
-    count.textContent = '0';
-    setState('connecting', 'Connecting…');
-    message('Connecting to Wikipedia…');
-    source = new EventSource('/edits?wiki=' + encodeURIComponent(document.getElementById('wiki').value));
-    source.onopen = () => setState('live', 'Live');   // the server sends nothing until the first edit
-    source.onmessage = (event) => show(JSON.parse(event.data));
-    source.onerror = () => {
-      if (source.readyState === EventSource.CLOSED) {   // the server answered with an error, so the browser gave up
-        stop();
-        setState('error', 'Couldn’t connect');
-        message('Couldn’t connect to Wikipedia. Check the server log.');
-      }
-      else {                                            // the stream dropped, and the browser retries on its own
-        setState('connecting', 'Reconnecting…');
-      }
-    };
-    startButton.disabled = true;
-    stopButton.disabled = false;
-  }
-
-  function stop() {
-    if (source) source.close();   // the server sees the next write fail and closes its Wikipedia connection
-    source = null;
-    setState('', total > 0 ? 'Stopped' : 'Ready');
-    startButton.disabled = false;
-    stopButton.disabled = true;
-  }
-
-  function show(edit) {
-    list.querySelector('.empty')?.remove();
-    const item = document.createElement('li');
-    const link = document.createElement('a');
-    link.href = edit.url;
-    link.target = '_blank';
-    link.rel = 'noopener';
-    link.textContent = edit.title;
-    const size = document.createElement('span');
-    size.className = 'size ' + (edit.sizeChange >= 0 ? 'add' : 'remove');
-    size.textContent = (edit.sizeChange > 0 ? '+' : '') + edit.sizeChange;
-    const meta = document.createElement('span');
-    meta.className = 'meta';
-    meta.textContent = edit.user + ' · ' + edit.type;
-    if (edit.bot) {
-      const badge = document.createElement('span');
-      badge.className = 'badge';
-      badge.textContent = 'bot';
-      meta.append(badge);
-    }
-    item.append(link, size, meta);
-    list.prepend(item);
-    while (list.children.length > 50) list.lastElementChild.remove();
-    count.textContent = ++total;
-  }
-
-  startButton.addEventListener('click', start);
-  stopButton.addEventListener('click', stop);
-</script>
+<audio id="soundtrack" src="audio/matrix.mp3" preload="none" loop></audio>
+<script src="js/wiktrix.js"></script>
 </body>
 </html>

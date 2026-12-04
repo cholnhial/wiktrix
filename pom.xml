@@ -8,11 +8,11 @@
 		<version>4.2.0</version>
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
-	<groupId>dev.danvega</groupId>
-	<artifactId>live-edits</artifactId>
+	<groupId>dev.chol</groupId>
+	<artifactId>wiktrix</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
-	<name>live-edits</name>
-	<description>Live Wikipedia edits with stream-source</description>
+	<name>wiktrix</name>
+	<description>Live Wikipedia edits as Matrix code rain, streamed with stream-source</description>
 	<url/>
 	<licenses>
 		<license/>
@@ -53,6 +53,10 @@
 
 	<build>
 		<plugins>
+			<plugin>
+				<groupId>org.graalvm.buildtools</groupId>
+				<artifactId>native-maven-plugin</artifactId>
+			</plugin>
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>

@@ -1,10 +1,10 @@
-package dev.danvega.liveedits;
+package dev.chol.wiktrix;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 
 @SpringBootTest
-class ApplicationTests {
+class WiktrixApplicationTests {
 
 	@Test
 	void contextLoads() {

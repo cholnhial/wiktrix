@@ -1,4 +1,4 @@
-package dev.danvega.liveedits;
+package dev.chol.wiktrix;
 
 import io.spring.streamsource.Sink;
 import io.spring.streamsource.Source;
@@ -27,7 +27,7 @@ class WikipediaClient {
     WikipediaClient(RestClient.Builder builder, JsonMapper jsonMapper) {
         this.client = builder
                 .baseUrl("https://stream.wikimedia.org/v2/stream")
-                .defaultHeader("User-Agent", "stream-source-live-edits-demo/0.1")
+                .defaultHeader("User-Agent", "wiktrix/0.1 (+https://github.com/cholnhial/wiktrix)")
                 .build();
         this.jsonMapper = jsonMapper;
     }

@@ -1,8 +1,15 @@
 spring:
   application:
-    name: live-edits
+    name: wiktrix
+  main:
+    banner-mode: off
   threads:
     virtual:
       enabled: true   # every request runs on a virtual thread, so a blocking loop is cheap
 server:
-  shutdown: immediate # too many requests will still be processing during shutdown
+  port: ${PORT:8080}
+  shutdown: immediate # open streams never finish on their own, so don't wait for them
+
+wiktrix:
+  # Each viewer opens its own connection to Wikimedia. Past this many, /edits answers 503.
+  max-streams: 50
