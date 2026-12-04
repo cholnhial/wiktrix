@@ -41,21 +41,13 @@ class EditController {
         OutputStream out = response.getOutputStream();
         log.info("Streaming {} on {}", wiki, Thread.currentThread());
 
-        int sent = 0;
-        try (Source<Edit> edits = wikipedia.edits()) {
+        try (Source<Edit> edits = wikipedia.edits()) {   // closing the Source hangs up on Wikipedia
             while (edits.receiveNext()) {          // blocks until Wikipedia sends the next change
                 Edit edit = edits.next();
                 if (edit.wiki().equals(wiki)) {
                     send(out, edit);               // throws when the browser has gone away
-                    sent++;
                 }
             }
-        }
-        catch (IOException ex) {
-            log.info("Browser left: {}", ex.getClass().getSimpleName());
-        }
-        finally {
-            log.info("Stopped {} after {} edits", wiki, sent);
         }
     }
 

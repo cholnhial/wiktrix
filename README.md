@@ -25,7 +25,7 @@ The app starts on port 8080.
 
 ## Try it
 
-Open http://localhost:8080, pick a wiki, and press **Start**. Edits show up within a few seconds. Press **Stop** to end the stream.
+Open http://localhost:8080, pick a wiki, and press **Start**. The status reads **Connecting…** until the first edit arrives, then **Live**. Press **Stop** to end the stream.
 
 Or stream from the terminal:
 
@@ -44,13 +44,16 @@ The `wiki` parameter takes any Wikimedia wiki id, such as `dewiki` or `wikidataw
 ## Where to look
 
 - [EditController.java](src/main/java/dev/danvega/liveedits/EditController.java): the `while (edits.receiveNext())` loop that runs on the request's virtual thread and writes each edit to the browser.
-- [WikipediaClient.java](src/main/java/dev/danvega/liveedits/WikipediaClient.java): turns the stream into a `Source<Edit>` with `SourceTask.fromProducer`. The producer is a lambda that opens the connection, reads one edit per line, and sends each edit on. It runs on its own virtual thread, and closing the Source stops it and closes the connection. The client asks Wikimedia for `application/json`, which sends each edit as one line of JSON instead of Server-Sent Events.
+- [WikipediaClient.java](src/main/java/dev/danvega/liveedits/WikipediaClient.java): builds a `Source<Edit>` with `SourceTask.fromProducer`. The producer is a lambda that opens the connection, reads one edit per line, and sends each edit into the sink. It asks Wikimedia for `application/json`, which sends one edit per line instead of Server-Sent Events.
 
 ## Good to know
 
-- **Cleanup comes from `try`-with-resources.** When the browser leaves, the next write fails. The `try` block exits, the Source closes, and the app closes its connection to Wikipedia. The log shows `Stopped enwiki after N edits`. The app only notices on the next write, so on a quiet wiki this can take a moment.
-- **Virtual threads are on** with `spring.threads.virtual.enabled: true` in [application.yaml](src/main/resources/application.yaml). Each open stream holds one request thread for as long as it runs. That's fine with virtual threads.
+- **Cleanup comes from `try`-with-resources.** When the browser leaves, the next write fails. The `try` block exits, the Source closes, and the app closes its connection to Wikipedia. The app only notices on the next write, so on a quiet wiki this can take a moment.
+- **Two virtual threads per stream.** Virtual threads are on with `spring.threads.virtual.enabled: true` in [application.yaml](src/main/resources/application.yaml). The request thread runs your loop. The producer runs on a second virtual thread that `SourceTask` starts. A queue of up to 128 edits sits between them. Both threads block, and that's cheap on virtual threads.
 - **One upstream connection per browser.** Every `/edits` request opens its own connection to Wikimedia and filters it by wiki.
+- **The `RestClient.Builder` comes from `spring-boot-starter-restclient`.** In Spring Boot 4 the web starter doesn't include it. Without that starter, the app fails at startup because no `RestClient.Builder` bean exists.
 - **stream-source is experimental.** Spring Initializr lists it as "Stream Source [Experimental]" and adds only the core library. There's no Spring Boot auto-configuration, so `WikipediaClient` reads the stream itself.
+- **If the page says "Couldn't connect",** the app couldn't reach Wikimedia. Check the server log. `Network is unreachable` means the machine's network dropped. Press **Start** to try again.
+- **Wikimedia closes every connection after 15 minutes.** The browser reconnects on its own, and the status shows **Reconnecting…** for a moment. `curl` just stops.
 - **The data is live and unfiltered.** Titles come straight from Wikipedia, so anything can show up.
 - `./mvnw test` checks that the app starts. To see the streaming, run the app.

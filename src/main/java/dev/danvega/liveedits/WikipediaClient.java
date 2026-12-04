@@ -1,5 +1,6 @@
 package dev.danvega.liveedits;
 
+import io.spring.streamsource.Sink;
 import io.spring.streamsource.Source;
 import io.spring.streamsource.task.SourceTask;
 import org.springframework.http.MediaType;
@@ -10,6 +11,8 @@ import tools.jackson.databind.json.JsonMapper;
 import java.io.BufferedReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.Objects;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 
@@ -20,30 +23,36 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 @Component
 class WikipediaClient {
 
-    private final RestClient restClient = RestClient.builder()
-            .baseUrl("https://stream.wikimedia.org/v2/stream")
-            .defaultHeader("User-Agent", "stream-source-live-edits-demo/0.1")
-            .build();
+    private final RestClient client;
+    private final JsonMapper jsonMapper;
 
-    private final JsonMapper json;
-
-    WikipediaClient(JsonMapper json) {
-        this.json = json;
+    WikipediaClient(RestClient.Builder builder, JsonMapper jsonMapper) {
+        this.client = builder
+                .baseUrl("https://stream.wikimedia.org/v2/stream")
+                .defaultHeader("User-Agent", "stream-source-live-edits-demo/0.1")
+                .build();
+        this.jsonMapper = jsonMapper;
     }
 
-    Source<Edit> edits() {
-        return SourceTask.<Edit>fromProducer(sink -> {
-            InputStream body = restClient.get()
+    public Source<Edit> edits() {
+        return SourceTask.fromProducer((Sink<Edit> sink) -> {
+
+            var body = client.get()
                     .uri("/recentchange")
-                    .accept(MediaType.APPLICATION_JSON)    // one edit per line, as plain JSON
+                    .accept(MediaType.APPLICATION_JSON)
                     .retrieve()
                     .body(InputStream.class);
-            try (var reader = new BufferedReader(new InputStreamReader(body, UTF_8))) {
+
+            Objects.requireNonNull(body, "Wikipedia sent an empty response");
+
+            try(var reader = new BufferedReader(new InputStreamReader(body, StandardCharsets.UTF_8))) {
                 String line;
-                while ((line = reader.readLine()) != null) {     // blocks until the next edit arrives
-                    sink.send(Edit.from(json.readTree(line)));
+                while((line = reader.readLine()) != null) {
+                    sink.send(Edit.from(jsonMapper.readTree(line)));
                 }
             }
+
         }).start();
     }
+
 }
