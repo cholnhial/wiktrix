@@ -4,3 +4,5 @@ spring:
   threads:
     virtual:
       enabled: true   # every request runs on a virtual thread, so a blocking loop is cheap
+server:
+  shutdown: immediate # too many requests will still be processing during shutdown
