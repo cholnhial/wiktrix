@@ -46,7 +46,7 @@ jobs:
         run: |
           PORT=8099 ./target/${{ env.APP_NAME }} > /tmp/wiktrix.log 2>&1 &
           for i in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:8099/ && break; sleep 1; done
-          for path in / /css/wiktrix.css /js/wiktrix.js /favicon.svg \
+          for path in / /css/wiktrix.css /js/wiktrix.js /favicon.svg /og.png \
                       /fonts/share-tech-mono-latin-400-normal.woff2 /audio/matrix.mp3; do
             curl -fsS -o /dev/null "http://127.0.0.1:8099$path"
           done

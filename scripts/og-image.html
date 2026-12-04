@@ -1,0 +1,112 @@
+<!doctype html>
+<!--
+  Source for src/main/resources/static/og.png, the 1200×630 link-preview image.
+  Regenerate with `make og` (headless Chrome screenshots this page).
+  The rain is seeded, so the picture comes out the same every time.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face {
+    font-family: "Share Tech Mono";
+    src: url("../src/main/resources/static/fonts/share-tech-mono-latin-400-normal.woff2") format("woff2");
+  }
+  html, body { margin: 0; background: #000; overflow: hidden; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="og" width="1200" height="630"></canvas>
+<script>
+  const W = 1200, H = 630, FONT = '"Share Tech Mono", monospace';
+  const size = 20, colW = 21, rowH = 22;
+  const cols = Math.floor(W / colW), rows = Math.ceil(H / rowH);
+  const GLYPHS = Array.from('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ:."=*+-<>¦|_ç');
+
+  let seed = 7;   // tiny deterministic PRNG
+  const rand = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const pick = (list) => list[Math.floor(rand() * list.length)];
+
+  // Sample edits in the real column format: title · @editor · TYPE · ±bytes
+  const EDITS = [
+    [2, 'Neo·@Trinity·EDIT·+42'],
+    [6, 'Zion·@Morpheus·NEW·+1532'],
+    [10, 'The Matrix·@Oracle·EDIT·-87'],
+    [44, 'Nebuchadnezzar·@Tank·EDIT·+9'],
+    [49, 'Red pill·@Mouse·EDIT·+311'],
+    [53, 'Category:Hackers·@Dozer·CATEGORIZE·0'],
+  ];
+
+  function draw() {
+    const ctx = document.getElementById('og').getContext('2d');
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, W, H);
+    ctx.font = `${size}px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    const editCols = new Map(EDITS);
+
+    for (let col = 0; col < cols; col++) {
+      const x = col * colW + colW / 2;
+      if (editCols.has(col)) {
+        // A bright edit column, head glowing white.
+        const chars = Array.from(editCols.get(col));
+        const top = Math.floor(rand() * 4);
+        chars.forEach((ch, i) => {
+          const isHead = i === chars.length - 1;
+          ctx.shadowBlur = isHead ? 14 : 0;
+          ctx.shadowColor = '#00ff41';
+          ctx.fillStyle = isHead ? '#e6ffe6' : ch === '·' ? '#008f11' : '#00ff41';
+          ctx.fillText(ch === ' ' ? '' : ch, x, (top + i) * rowH);
+        });
+        ctx.shadowBlur = 0;
+        continue;
+      }
+      if (rand() < 0.25) continue;
+      // Dim mirrored rain, fading up the trail.
+      const length = 6 + Math.floor(rand() * 18);
+      const head = Math.floor(rand() * (rows + length));
+      for (let r = head - length; r <= head; r++) {
+        if (r < 0 || r >= rows) continue;
+        const level = Math.pow(1 - (head - r) / length, 1.5);
+        ctx.save();
+        ctx.translate(x, r * rowH);
+        ctx.scale(-1, 1);
+        ctx.fillStyle = r === head ? 'rgba(230,255,230,.8)' : `rgba(0,${Math.round(100 + 120 * level)},${Math.round(30 * level)},${0.15 + 0.5 * level})`;
+        ctx.fillText(pick(GLYPHS), 0, 0);
+        ctx.restore();
+      }
+    }
+
+    // Centred readout-style panel.
+    const pw = 620, ph = 230, px = (W - pw) / 2, py = (H - ph) / 2;
+    ctx.fillStyle = 'rgba(0,0,0,.9)';
+    ctx.fillRect(px, py, pw, ph);
+    ctx.strokeStyle = '#00ff41';
+    ctx.lineWidth = 2;
+    ctx.shadowColor = '#00ff41';
+    ctx.shadowBlur = 22;
+    ctx.strokeRect(px, py, pw, ph);
+
+    ctx.font = `96px ${FONT}`;
+    ctx.letterSpacing = '24px';
+    ctx.fillStyle = '#e6ffe6';
+    ctx.shadowBlur = 26;
+    ctx.fillText('WIKTRIX', W / 2 + 12, py + 34);
+
+    ctx.letterSpacing = '0px';
+    ctx.shadowBlur = 8;
+    ctx.font = `28px ${FONT}`;
+    ctx.fillStyle = '#00ff41';
+    ctx.fillText('Live Wikipedia edits, falling as code.', W / 2, py + 150);
+    ctx.shadowBlur = 0;
+    ctx.font = `18px ${FONT}`;
+    ctx.fillStyle = '#008f11';
+    ctx.fillText('wiktrix.chol.dev', W / 2, py + 192);
+  }
+
+  document.fonts.load(`20px ${FONT}`).then(draw, draw);
+</script>
+</body>
+</html>

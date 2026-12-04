@@ -6,6 +6,22 @@
   <title>Wiktrix · live Wikipedia edits as code rain</title>
   <meta name="description" content="Watch edits to English Wikipedia fall as Matrix code rain, live. A stream-source demo.">
   <meta name="theme-color" content="#000000">
+  <link rel="canonical" href="https://wiktrix.chol.dev/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Wiktrix">
+  <meta property="og:title" content="Wiktrix · live Wikipedia edits as code rain">
+  <meta property="og:description" content="Watch every edit to English Wikipedia fall down your screen as Matrix code rain, live.">
+  <meta property="og:url" content="https://wiktrix.chol.dev/">
+  <meta property="og:image" content="https://wiktrix.chol.dev/og.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="WIKTRIX in glowing green over falling columns of live Wikipedia edits">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Wiktrix · live Wikipedia edits as code rain">
+  <meta name="twitter:description" content="Watch every edit to English Wikipedia fall down your screen as Matrix code rain, live.">
+  <meta name="twitter:image" content="https://wiktrix.chol.dev/og.png">
+  <meta name="twitter:image:alt" content="WIKTRIX in glowing green over falling columns of live Wikipedia edits">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/share-tech-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/wiktrix.css">
@@ -49,6 +65,67 @@
 </main>
 
 <p id="signal" class="signal" role="status" aria-live="polite" hidden></p>
+
+<!-- Morpheus: shows first-time visitors that a column can be held and read. Click to dismiss. -->
+<aside id="morpheus" class="morpheus" aria-hidden="true" title="Click to dismiss">
+  <div class="tv">
+    <span class="antenna"></span>
+    <div class="screen">
+      <svg viewBox="0 0 200 150" aria-hidden="true">
+        <defs>
+          <radialGradient id="lens" cx="40%" cy="35%" r="70%">
+            <stop offset="0" stop-color="#16401f"/>
+            <stop offset="1" stop-color="#020503"/>
+          </radialGradient>
+        </defs>
+        <!-- leather coat -->
+        <path d="M8 150 C14 122 46 110 76 106 L124 106 C154 110 186 122 192 150 Z" fill="#0c0c0c" stroke="#000" stroke-width="2"/>
+        <path d="M8 150 C14 122 46 110 76 106 M124 106 C154 110 186 122 192 150" stroke="#00ff41" stroke-width="1.6" fill="none" opacity=".45"/>
+        <path d="M24 132 C38 120 54 114 72 111 M176 132 C162 120 146 114 128 111" stroke="#4a4a4a" stroke-width="3" stroke-linecap="round" fill="none" opacity=".85"/>
+        <path d="M30 128 C40 121 50 117 58 115 M170 128 C160 121 150 117 142 115" stroke="#9a9a9a" stroke-width="1.4" stroke-linecap="round" fill="none" opacity=".5"/>
+        <path d="M84 106 L100 140 L116 106 Z" fill="#15201a"/>
+        <path d="M78 104 L100 142 L88 150 L62 118 Z M122 104 L100 142 L112 150 L138 118 Z" fill="#1a1a1a" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M80 108 L97 139 M120 108 L103 139" stroke="#5a5a5a" stroke-width="1.2" stroke-linecap="round"/>
+        <!-- neck -->
+        <path d="M83 86 L83 110 Q100 119 117 110 L117 86 Z" fill="#4f2e1a" stroke="#1a0e06" stroke-width="1.5"/>
+        <path d="M83 92 Q100 105 117 92 L117 101 Q100 111 83 101 Z" fill="#351e10"/>
+        <g class="head">
+          <ellipse cx="69" cy="64" rx="5" ry="9" fill="#52301b" stroke="#1a0e06" stroke-width="1.5"/>
+          <ellipse cx="131" cy="64" rx="5" ry="9" fill="#52301b" stroke="#1a0e06" stroke-width="1.5"/>
+          <path d="M100 22 C122 22 132 40 131 60 C130 78 124 92 112 99 C106 102 94 102 88 99 C76 92 70 78 69 60 C68 40 78 22 100 22 Z" fill="#5b3520" stroke="#1a0e06" stroke-width="2.2"/>
+          <path d="M118 28 C130 40 133 62 128 80 C124 90 118 96 112 99 C122 86 126 70 124 52 C123 42 121 34 118 28 Z" fill="#3f2414" opacity=".9"/>
+          <ellipse cx="89" cy="34" rx="11" ry="5" transform="rotate(-18 89 34)" fill="#a8724a" opacity=".6"/>
+          <circle cx="104" cy="30" r="2" fill="#c48a5e" opacity=".55"/>
+          <path d="M77 47 Q88 45 97 51 M103 51 Q112 45 123 47" stroke="#160b04" stroke-width="3" stroke-linecap="round" fill="none"/>
+          <!-- rimless oval sunglasses -->
+          <ellipse cx="87" cy="58" rx="10.5" ry="7.5" fill="url(#lens)" stroke="#2c2c2c" stroke-width="1.5"/>
+          <ellipse cx="113" cy="58" rx="10.5" ry="7.5" fill="url(#lens)" stroke="#2c2c2c" stroke-width="1.5"/>
+          <path d="M97.5 57 Q100 54.5 102.5 57" stroke="#3a3a3a" stroke-width="1.8" fill="none"/>
+          <path class="glint" d="M80 57 L86 52.5 M106 57 L112 52.5" stroke="#8dffa6" stroke-width="1.6" stroke-linecap="round"/>
+          <path d="M100 62 Q97 72 93 76 Q100 79 107 76" stroke="#3b2110" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+          <!-- mouth: the dark opening flaps, the jaw and goatee drop with it -->
+          <path d="M90 82.5 Q100 79 110 82.5" stroke="#1b0f07" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+          <ellipse id="mouth-open" cx="100" cy="87" rx="7" ry="3.2" fill="#240707"/>
+          <path d="M91 85 Q100 82.5 109 85" stroke="#3a1f0f" stroke-width="2" fill="none" stroke-linecap="round"/>
+          <g id="jaw">
+            <path d="M92 88.5 Q100 92 108 88.5" stroke="#3a1f0f" stroke-width="2" fill="none" stroke-linecap="round"/>
+            <path d="M90 83 Q89 88 92 91 M110 83 Q111 88 108 91" stroke="#1b0f07" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+            <path d="M92 91 Q100 104 108 91 Q104 95 100 95 Q96 95 92 91 Z" fill="#1b0f07"/>
+          </g>
+        </g>
+      </svg>
+      <span class="tint"></span>
+      <span class="scanlines"></span>
+      <span class="roll"></span>
+    </div>
+    <div class="dials"><span class="dial"></span><span class="dial"></span><span class="ch">CH1</span><span class="led"></span></div>
+  </div>
+  <div class="speech">
+    <span class="who">MORPHEUS</span>
+    <p id="morpheus-text" class="said"></p>
+  </div>
+</aside>
+<p id="morpheus-sr" class="sr-only" aria-live="polite"></p>
 
 <audio id="soundtrack" src="audio/matrix.mp3" preload="none" loop></audio>
 <script src="js/wiktrix.js"></script>

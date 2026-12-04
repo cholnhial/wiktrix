@@ -29,6 +29,9 @@
   const FOLD_MS = 420;           // and snaps back into its column this fast once let go
   const STAGGER = 0.45;          // glyphs leave one after another: 0 = all at once
   const LET_GO_MS = 350;         // grace before a hold ends, so the mouse can travel to the readout
+  const SCROLL_PAUSE_MS = 1200;  // a line too long for the readout waits this long, then scrolls
+  const SCROLL_SPEED = 0.06;     // px per ms
+  const MARQUEE_GAP = '   ·   '; // between the end of a scrolling line and its next lap
 
   // Colour ramp from black through the film's greens to the pale head colour.
   const STOPS = [
@@ -186,8 +189,7 @@
     };
     const sep = () => cells.push({ ch: SEPARATOR, level: 0.45, kind: 'gap' });
 
-    const size = edit.sizeChange | 0;
-    const sizeText = (size > 0 ? '+' : size < 0 ? '-' : '') + Math.abs(size);
+    const sizeText = sizeLabel(edit);
     const type = (edit.type || 'edit').toUpperCase();
 
     // The byte count must always land, so the title and then the editor give way on short screens.
@@ -208,6 +210,11 @@
     sep();
     add(sizeText, 1, 'size');
     return cells;
+  }
+
+  function sizeLabel(edit) {
+    const size = edit.sizeChange | 0;
+    return (size > 0 ? '+' : size < 0 ? '-' : '') + Math.abs(size);
   }
 
   /** A random column for the next edit: away from other edits if possible, then free of rain. */
@@ -236,6 +243,7 @@
       glitchUntil: 0,
       zoom: 0,                   // 0 = a column in the rain, 1 = fully unfolded into the readout
       readout: null,             // where each glyph sits in the horizontal readout (cached per screen size)
+      scrollMs: 0,               // how long the readout has been fully open, for scrolling long lines
       awaySince: 0,              // when the pointer left this held drop
     };
     // A rain drop already in this column fades out fast instead of overlapping the text.
@@ -251,6 +259,8 @@
     for (const d of edits) {
       const grow = d === held;
       d.zoom = reduceMotion ? (grow ? 1 : 0) : clamp(d.zoom + (grow ? ms / UNFOLD_MS : -ms / FOLD_MS), 0, 1);
+      if (d.zoom === 1) d.scrollMs += ms;  // long lines scroll only once the readout is fully open
+      else if (d.zoom === 0) d.scrollMs = 0;
       if (d === held) continue;            // held: frozen in time until it's let go
 
       d.clock += ms;
@@ -278,12 +288,13 @@
     }
   }
 
-  function drawEdits() {
+  function drawEdits(now) {
     const unfolding = [];
     for (const d of edits) {
       if (d.zoom > 0) unfolding.push(d);      // drawn last, on top of everything else
       else drawColumn(d);
     }
+    if (guideOn && !guided) drawBeacon(now);
     if (!unfolding.length) return;
 
     // Dim the rain behind the readout so the eye goes to it.
@@ -337,132 +348,142 @@
   }
 
   /**
-   * Lays an edit out horizontally in the middle of the screen: the title on top, wrapped by word,
-   * then "@editor · TYPE · ±bytes" a little smaller underneath. Returns each glyph's spot, and the
-   * panel around them. Cached until the screen changes size.
+   * Lays an edit out horizontally in the middle of the screen, in full: the title on top, then
+   * "@editor · TYPE · ±bytes" a little smaller underneath. A line too wide for the screen becomes a
+   * marquee. Also works out where each column glyph lands. Cached until the screen changes size.
    */
   function readoutLayout(d) {
     if (d.readout && d.readout.W === W && d.readout.H === H) return d.readout;
-    const cells = d.cells;
-    const n = cells.length;
-    const split = cells.findIndex((c) => c.kind !== 'title');   // the separator after the title
-    ctx.font = `${fontSize}px ${FONT}`;                         // drawUnfolded changes it per glyph
-    const advance = ctx.measureText('M').width / fontSize;      // monospace: every glyph this wide
+    const e = d.edit;
+    const dim = e.bot ? 0.72 : 1;
+    const seg = (text, level, glow = false) => ({ text, color: level >= 1 ? HEAD : shade(level * dim), glow });
+    const sep = () => seg(' ' + SEPARATOR + ' ', 0.45);
 
-    // Title words, then the editor/type/size tokens with their separators.
-    const words = [];
-    let word = [];
-    for (let i = 0; i < split; i++) {
-      if (cells[i].ch) word.push(i);
-      else if (word.length) { words.push(word); word = []; }
-    }
-    if (word.length) words.push(word);
-    const tokens = [];
-    let token = [];
-    for (let i = split + 1; i < n; i++) {
-      if (cells[i].kind === 'gap') { tokens.push(token, i); token = []; }
-      else token.push(i);
-    }
-    tokens.push(token);
+    const meta = [seg('@' + (e.user || 'anonymous'), 0.72), sep(), seg((e.type || 'edit').toUpperCase(), 0.62)];
+    if (e.bot) meta.push(sep(), seg('BOT', 0.62));
+    meta.push(sep(), seg(sizeLabel(e), 1, true));
 
-    let titleScale = W < 600 ? 1.7 : 2.3;
-    let titleLines, metaLines;
-    for (;;) {
-      const metaScale = titleScale * 0.8;
-      const titleMax = Math.max(6, Math.floor((W * 0.84) / (advance * fontSize * titleScale)));
-      const metaMax = Math.max(6, Math.floor((W * 0.84) / (advance * fontSize * metaScale)));
-      titleLines = wrapWords(words, titleMax);
-      metaLines = wrapTokens(tokens, metaMax);
-      if (titleLines.length <= 4 || titleScale <= 1.1) break;
-      titleScale -= 0.1;
-    }
+    const titleSize = fontSize * (W < 600 ? 1.7 : 2.3);
+    const maxW = W * 0.84;
+    const title = measureLine([seg((e.title || '').trim(), 0.8)], titleSize, maxW);
+    const info = measureLine(meta, titleSize * 0.8, maxW);
+    ctx.font = `${fontSize}px ${FONT}`;
 
-    const pos = new Array(n).fill(null);
-    const titleSize = fontSize * titleScale;
-    const metaSize = titleSize * 0.8;
-    const titleLineH = titleSize * 1.3;
-    const metaLineH = metaSize * 1.35;
+    const titleH = titleSize * 1.3;
     const gap = titleSize * 0.55;
-    const blockH = titleLines.length * titleLineH + gap + metaLines.length * metaLineH;
-    let y = (H - blockH) / 2;
-    let left = W;
-    let right = 0;
+    const blockH = titleH + gap + info.size * 1.35;
+    title.y = (H - blockH) / 2;
+    info.y = title.y + titleH + gap;
 
-    const place = (lines, size, lineH) => {
-      const slotW = advance * size;
-      for (const line of lines) {
-        const width = line.reduce((sum, e) => sum + e.w, 0) * slotW;
-        let x = (W - width) / 2;
-        left = Math.min(left, x);
-        right = Math.max(right, x + width);
-        for (const e of line) {
-          if (e.i >= 0) pos[e.i] = { x: x + (e.w * slotW) / 2, y, size };
-          x += e.w * slotW;
-        }
-        y += lineH;
+    // Which character each column glyph flies to. The column may have cut the title or editor
+    // short; a cut glyph flies to the character it stood in for.
+    const cells = d.cells;
+    const split = cells.findIndex((c) => c.kind !== 'title');
+    const targets = new Array(cells.length).fill(null);
+    for (let i = 0; i < split; i++) targets[i] = { line: title, k: Math.min(i, title.chars.length - 1) };
+    if (split >= 0 && title.chars.length) targets[split] = { line: title, k: title.chars.length - 1, hide: true };
+    let part = 0;
+    let k = 0;
+    for (let i = split + 1; i < cells.length; i++) {
+      if (cells[i].kind === 'gap') {
+        part++;                                         // the separator segment
+        targets[i] = { line: info, k: info.starts[part] + 1 };
+        part++;
+        k = 0;
       }
-    };
-    place(titleLines, titleSize, titleLineH);
-    // The separator between title and editor has no place in the readout: it fades where the title ends.
-    if (split >= 0 && split < n) {
-      const lastTitle = pos[titleLines.length ? titleLines[titleLines.length - 1].filter((e) => e.i >= 0).pop().i : 0];
-      pos[split] = lastTitle ? { x: lastTitle.x, y: lastTitle.y, size: titleSize, hide: true } : null;
+      else {
+        const length = Array.from(meta[part].text).length;
+        targets[i] = { line: info, k: info.starts[part] + Math.min(k++, length - 1) };
+      }
     }
-    y += gap;
-    place(metaLines, metaSize, metaLineH);
 
     const padX = titleSize * 0.9;
     const padY = titleSize * 0.7;
-    const panelW = Math.max(right - left + 2 * padX, Math.min(W - 16, 320));
-    const rect = { x: (W - panelW) / 2, y: (H - blockH) / 2 - padY, w: panelW, h: blockH + 2 * padY };
-    d.readout = { W, H, pos, rect };
+    const panelW = Math.max(Math.max(title.viewW, info.viewW) + 2 * padX, Math.min(W - 16, 320));
+    const rect = { x: (W - panelW) / 2, y: title.y - padY, w: panelW, h: blockH + 2 * padY };
+    d.readout = { W, H, title, info, targets, rect };
     return d.readout;
   }
 
-  /** Greedy word wrap; a word longer than a line is split. Entries are {i: cell index or -1 for a space, w: slots}. */
-  function wrapWords(words, max) {
-    const lines = [];
-    let line = [];
-    let len = 0;
-    for (const whole of words) {
-      for (let k = 0; k < whole.length; k += max) {
-        const piece = whole.slice(k, k + max);
-        if (len && len + 1 + piece.length > max) { lines.push(line); line = []; len = 0; }
-        if (len) { line.push({ i: -1, w: 1 }); len += 1; }
-        for (const i of piece) line.push({ i, w: 1 });
-        len += piece.length;
+  /** Measures one readout line: where every character's centre falls, and whether it must scroll. */
+  function measureLine(segs, size, maxW) {
+    ctx.font = `${size}px ${FONT}`;
+    const chars = [];
+    const centres = [];
+    const starts = [];
+    const segX = [];
+    let text = '';
+    for (const sg of segs) {
+      starts.push(chars.length);
+      segX.push(ctx.measureText(text).width);
+      for (const ch of Array.from(sg.text)) {
+        const before = ctx.measureText(text).width;
+        text += ch;
+        centres.push((before + ctx.measureText(text).width) / 2);
+        chars.push(ch);
       }
     }
-    if (line.length) lines.push(line);
-    return lines;
+    const width = ctx.measureText(text).width;
+    const scrolls = width > maxW;
+    const viewW = scrolls ? maxW : width;
+    return {
+      segs, size, chars, centres, starts, segX, width, scrolls, viewW,
+      x0: (W - viewW) / 2,                         // where the text starts when it isn't scrolled
+      gapW: ctx.measureText(MARQUEE_GAP).width,
+      y: 0,
+    };
   }
 
-  /** Like wrapWords, for "@editor · TYPE · +42": separators take three slots and end a line when it wraps. */
-  function wrapTokens(tokens, max) {
-    const lines = [];
-    let line = [];
-    let len = 0;
-    for (const t of tokens) {
-      if (typeof t === 'number') { line.push({ i: t, w: 3 }); len += 3; continue; }
-      const piece = t.slice(0, max);
-      if (len && len + piece.length > max) { lines.push(line); line = []; len = 0; }
-      for (const i of piece) line.push({ i, w: 1 });
-      len += piece.length;
+  /** How far a line has scrolled: a pause to read the start, then a steady loop. */
+  function scrollOffset(line, d) {
+    if (!line.scrolls || reduceMotion) return 0;
+    return (Math.max(0, d.scrollMs - SCROLL_PAUSE_MS) * SCROLL_SPEED) % (line.width + line.gapW);
+  }
+
+  /** Draws a whole readout line; a scrolling one is clipped to the panel and loops seamlessly. */
+  function drawLine(line, offset, alpha) {
+    ctx.save();
+    if (line.scrolls) {
+      ctx.beginPath();
+      ctx.rect(line.x0, line.y - line.size * 0.4, line.viewW, line.size * 1.8);
+      ctx.clip();
     }
-    if (line.length) lines.push(line);
-    return lines;
+    ctx.font = `${line.size}px ${FONT}`;
+    ctx.textAlign = 'left';
+    const laps = line.scrolls ? [0, line.width + line.gapW] : [0];
+    for (const lap of laps) {
+      const x = line.x0 + lap - offset;
+      line.segs.forEach((sg, i) => drawGlyph(sg.text, x + line.segX[i], line.y, sg.color, alpha, sg.glow));
+      if (line.scrolls) drawGlyph(MARQUEE_GAP, x + line.width, line.y, shade(0.45), alpha, false);
+    }
+    ctx.restore();
+
+    if (line.scrolls) {
+      // Soft edges: text fades in and out of the box instead of being chopped off.
+      const edge = Math.min(28, line.viewW * 0.08);
+      for (const [from, to] of [[line.x0, line.x0 + edge], [line.x0 + line.viewW, line.x0 + line.viewW - edge]]) {
+        const g = ctx.createLinearGradient(from, 0, to, 0);
+        g.addColorStop(0, 'rgba(0,0,0,1)');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = g;
+        ctx.fillRect(Math.min(from, to), line.y - line.size * 0.4, edge, line.size * 1.8);
+      }
+      ctx.globalAlpha = 1;
+    }
   }
 
   /**
    * Draws a held column unfolding into the readout: each glyph leaves the column in turn, swings
-   * across and grows into its place. Letting go plays it backwards, into a column that's moving again.
+   * across and grows into its place, then the full text takes over (scrolling if it's too long).
+   * Letting go plays it backwards, into a column that's moving again.
    */
   function drawUnfolded(d) {
-    const layoutNow = readoutLayout(d);
+    const view = readoutLayout(d);
     const n = d.cells.length;
     const written = Math.min(Math.floor(d.head), n - 1);
     const panel = easeInOut(d.zoom);
-    const r = layoutNow.rect;
+    const r = view.rect;
 
     // The panel grows out from its centre.
     const pw = r.w * (0.6 + 0.4 * panel);
@@ -481,34 +502,107 @@
     ctx.shadowBlur = 0;
     ctx.globalAlpha = 1;
 
-    const fromX = columnX(d.col);
-    for (let i = 0; i < n; i++) {
-      const to = layoutNow.pos[i];
-      if (!to) continue;
-      const local = reduceMotion ? d.zoom : clamp(d.zoom * (1 + STAGGER) - STAGGER * (i / n), 0, 1);
-      const t = easeInOut(local);
-      const look = glyphLook(d, i, written, t);
-      if (!look) continue;
+    // Near the end of the unfold the real text fades in over the glyphs that flew there.
+    const full = clamp((d.zoom - 0.85) / 0.15, 0, 1);
+    const offsets = new Map([[view.title, scrollOffset(view.title, d)], [view.info, scrollOffset(view.info, d)]]);
 
-      let alpha = look.alpha;
-      let x, y, size;
-      if (i > written) {
-        // Not written yet: the rest of the edit fades in where it belongs.
-        if (t <= 0) continue;
-        alpha *= t;
-        x = to.x; y = to.y; size = to.size;
+    if (full < 1) {
+      const fromX = columnX(d.col);
+      for (let i = 0; i < n; i++) {
+        const target = view.targets[i];
+        if (!target) continue;
+        const local = reduceMotion ? d.zoom : clamp(d.zoom * (1 + STAGGER) - STAGGER * (i / n), 0, 1);
+        const t = easeInOut(local);
+        const look = glyphLook(d, i, written, t);
+        if (!look) continue;
+
+        const line = target.line;
+        const toX = line.x0 + line.centres[target.k] - offsets.get(line);
+        const toY = line.y;
+        let alpha = look.alpha * (1 - full);
+        let x, y, size;
+        if (i > written) {
+          // Not written yet: the rest of the edit fades in where it belongs.
+          alpha *= t;
+          x = toX; y = toY; size = line.size;
+        }
+        else {
+          // x eases out and y eases in-out, so each glyph swings across in a curve.
+          x = lerp(fromX, toX, easeOut(local));
+          y = lerp(rowY(d.top + i), toY, t);
+          size = lerp(fontSize, line.size, t);
+        }
+        if (target.hide) alpha *= 1 - t;
+        // A glyph bound for a part of a scrolling line that's out of view fades as it arrives.
+        if (line.scrolls && (toX < line.x0 || toX > line.x0 + line.viewW)) alpha *= 1 - t;
+        if (alpha <= 0.01) continue;
+        ctx.font = `${size.toFixed(1)}px ${FONT}`;
+        drawGlyph(look.ch, x, y, look.color, alpha, look.glow);
       }
-      else {
-        // x eases out and y eases in-out, so each glyph swings across in a curve.
-        x = lerp(fromX, to.x, easeOut(local));
-        y = lerp(rowY(d.top + i), to.y, t);
-        size = lerp(fontSize, to.size, t);
-      }
-      if (to.hide) alpha *= 1 - t;
-      if (alpha <= 0.01) continue;
-      ctx.font = `${size.toFixed(1)}px ${FONT}`;
-      drawGlyph(look.ch, x, y, look.color, alpha, look.glow);
     }
+    if (full > 0) {
+      drawLine(view.title, offsets.get(view.title), full);
+      drawLine(view.info, offsets.get(view.info), full);
+    }
+  }
+
+  // ---------------------------------------------------------------- the beacon
+
+  let beacon = null;             // the edit column whose byte count pulses while Morpheus talks
+
+  const lifeLeft = (d) => (d.doneAt ? lifetime(d) - (d.clock - d.doneAt) : Infinity);
+
+  /** Where a column's byte count is on screen (the middle of what's been written of it). */
+  function numberSpot(d) {
+    const last = Math.min(Math.floor(d.head), d.cells.length - 1);
+    const sizeStart = d.cells.findIndex((c) => c.kind === 'size');
+    const mid = sizeStart >= 0 && last >= sizeStart ? (sizeStart + last) / 2 : last;
+    return { x: columnX(d.col), y: rowY(d.top + mid) + fontSize / 2 };
+  }
+
+  /** Is this spot hidden behind Morpheus? (His box, from layout, so the slide-in doesn't matter.) */
+  function behindGuide({ x, y }) {
+    const pad = fontSize * 2;
+    const r = { x: guideEl.offsetLeft - pad, y: guideEl.offsetTop - pad, w: guideEl.offsetWidth + 2 * pad, h: guideEl.offsetHeight + 2 * pad };
+    return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+  }
+
+  /** A soft, pulsing green cloud behind one column's byte count: "hover here". */
+  function drawBeacon(now) {
+    if (!beacon || !edits.includes(beacon) || beacon.zoom > 0 || lifeLeft(beacon) < 700 || behindGuide(numberSpot(beacon))) {
+      // Prefer a finished column with the most life left; otherwise the column closest to finishing.
+      // Never one whose number is hidden behind Morpheus himself.
+      const visible = edits.filter((d) => d.zoom === 0 && !behindGuide(numberSpot(d)));
+      const finished = visible.filter((d) => d.doneAt && lifeLeft(d) > 1500);
+      const writing = visible.filter((d) => !d.doneAt);
+      beacon = finished.sort((a, b) => lifeLeft(b) - lifeLeft(a))[0]
+        || writing.sort((a, b) => (b.head / b.cells.length) - (a.head / a.cells.length))[0]
+        || null;
+    }
+    if (!beacon) return;
+    const { x, y } = numberSpot(beacon);
+    const pulse = reduceMotion ? 0.5 : (Math.sin(now / 320) + 1) / 2;
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const radius = fontSize * (2.4 + pulse * 0.9);
+    const cloud = ctx.createRadialGradient(x, y, 0, x, y, radius);
+    cloud.addColorStop(0, `rgba(0,255,65,${0.3 + 0.2 * pulse})`);
+    cloud.addColorStop(0.5, `rgba(0,255,65,${0.1 + 0.08 * pulse})`);
+    cloud.addColorStop(1, 'rgba(0,255,65,0)');
+    ctx.fillStyle = cloud;
+    ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+    if (!reduceMotion) {
+      // A ring that keeps rippling outwards, like a ping.
+      const ping = (now % 1400) / 1400;
+      ctx.globalAlpha = (1 - ping) * 0.6;
+      ctx.strokeStyle = GLOW;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(x, y, fontSize * (0.8 + ping * 3.2), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   function drawGlyph(ch, x, y, color, alpha, glow) {
@@ -565,6 +659,7 @@
       held = under;
       held.awaySince = 0;
       pinned = false;
+      guideDone();
     }
   }
 
@@ -597,7 +692,7 @@
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
     drawRain(now);
-    drawEdits();
+    drawEdits(now);
 
     requestAnimationFrame(frame);
   }
@@ -642,6 +737,10 @@
       if (!receiving) {
         receiving = true;
         signal(null);
+        if (!guideScheduled) {             // first edit of this visit: Morpheus drops by once the rain fills in
+          guideScheduled = true;
+          scheduleGuide(GUIDE_FIRST_MS);
+        }
       }
       pending.push(JSON.parse(event.data));
       while (pending.length > cols * 2) pending.shift();   // can't keep up: drop the oldest
@@ -684,6 +783,99 @@
       }
     }, 40);
   }
+
+  // ---------------------------------------------------------------- Morpheus, the guide
+
+  const GUIDE_FIRST_MS = 6000;   // after the first edit arrives
+  const GUIDE_STAY_MS = 10000;   // after he finishes talking
+  const GUIDE_AGAIN_MS = 40000;  // between visits, until the visitor has held a column
+  const GUIDED_KEY = 'wiktrix.guided';
+
+  const guideEl = document.getElementById('morpheus');
+  const guideText = document.getElementById('morpheus-text');
+  const guideSr = document.getElementById('morpheus-sr');
+  const touchOnly = matchMedia('(hover: none)').matches;
+  const GUIDE_LINES = [
+    'What if I told you every falling column is someone editing Wikipedia, right now? Hover over the numbers at the end of one to read it.',
+    'You have to see it for yourself. Hover over a column\'s numbers.',
+    'Don\'t just watch the code fall. Hover over the numbers and read it.',
+  ].map((line) => (touchOnly ? line.replace(/Hover over/g, 'Tap') : line));
+
+  let guided = readGuided();     // has the visitor held a column this session?
+  let guideOn = false;
+  let guideScheduled = false;
+  let guideTimer = 0;
+  let guideTyping = 0;
+  let guideLine = 0;
+
+  function readGuided() {
+    try { return sessionStorage.getItem(GUIDED_KEY) === '1'; }
+    catch (ignored) { return false; }
+  }
+
+  function scheduleGuide(ms) {
+    clearTimeout(guideTimer);
+    if (!guided) guideTimer = setTimeout(showGuide, ms);
+  }
+
+  function showGuide() {
+    if (!entered || guided) return;
+    guideOn = true;
+    guideEl.classList.add('shown');
+    say(GUIDE_LINES[guideLine++ % GUIDE_LINES.length], () => {
+      guideTimer = setTimeout(() => {
+        hideGuide();
+        scheduleGuide(GUIDE_AGAIN_MS);
+      }, GUIDE_STAY_MS);
+    });
+  }
+
+  /** Types a line out while his mouth moves; calls {@code done} when he stops talking. */
+  function say(text, done) {
+    clearInterval(guideTyping);
+    guideSr.textContent = text;
+    if (reduceMotion) {
+      guideText.textContent = text;
+      if (done) done();
+      return;
+    }
+    let shown = 0;
+    guideText.textContent = '';
+    guideEl.classList.add('speaking');
+    guideTyping = setInterval(() => {
+      guideText.textContent = text.slice(0, ++shown);
+      if (shown >= text.length) {
+        clearInterval(guideTyping);
+        guideEl.classList.remove('speaking');
+        if (done) done();
+      }
+    }, 45);
+  }
+
+  function hideGuide() {
+    guideOn = false;
+    beacon = null;
+    clearInterval(guideTyping);
+    guideEl.classList.remove('shown', 'speaking');
+  }
+
+  /** The visitor held their first column: job done for this session. */
+  function guideDone() {
+    if (guided) return;
+    guided = true;
+    try { sessionStorage.setItem(GUIDED_KEY, '1'); }
+    catch (ignored) { /* private mode: he just won't remember */ }
+    clearTimeout(guideTimer);
+    if (guideOn) {
+      say('Now you see it.', () => { guideTimer = setTimeout(hideGuide, 2000); });
+    }
+  }
+
+  guideEl.addEventListener('click', () => {   // dismissed for now; he still comes back until the first hold
+    clearTimeout(guideTimer);
+    hideGuide();
+    scheduleGuide(GUIDE_AGAIN_MS);
+  });
 
   // ---------------------------------------------------------------- entering and leaving
 
@@ -734,6 +926,9 @@
     held = null;
     pinned = false;
     released = null;
+    hideGuide();
+    clearTimeout(guideTimer);
+    guideScheduled = false;
 
     fadeAudio(0, 900, () => audio.pause());
     if (isFullscreen()) {
@@ -796,7 +991,10 @@
       held = d;
       pinned = !!d;
       released = null;
-      if (d) d.awaySince = 0;
+      if (d) {
+        d.awaySince = 0;
+        guideDone();
+      }
       return;
     }
     if (d) openEdit(d);

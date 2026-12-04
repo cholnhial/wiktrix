@@ -38,9 +38,10 @@ T
 - When the column is complete, the byte count glows. Then the column fades from the top down, so the numbers go last.
 - Bot edits fall in a darker green.
 - The dim, mirrored glyphs in between are plain rain, as in the film.
-- Hover a column to hold it: its letters unfold into a centred line you can read. Move away and they snap back into the column, which carries on falling.
+- Hover a column to hold it: its letters unfold into a centred line you can read, with the full title and editor name. If a line is too long for the box, it scrolls in a loop. Move away and the letters snap back into the column, which carries on falling.
 - Click a column to open the article on Wikipedia.
 - On touch screens, tap a column to unfold it, tap it again to open the article, and tap anywhere else to fold it back.
+- **First visit?** Morpheus slides in from the left on an old TV. He tells you to hover a column's numbers, and a pulsing cloud marks one of them. He comes back every 40 seconds until you hold your first column, then stays away for the rest of the browser session. Click the TV to send him off early.
 
 | Key | Does |
 |-----|------|
@@ -71,6 +72,16 @@ data: {"wiki":"enwiki","title":"Knight (chess)","user":"MRLAZYBOB","bot":false,"
 ```
 
 The `wiki` parameter takes any Wikimedia wiki id, such as `dewiki` or `wikidatawiki`. It defaults to `enwiki`. The page always asks for English Wikipedia.
+
+## Link preview
+
+`index.html` carries Open Graph and Twitter card tags, so a shared link shows `og.png` (1200×630). The image is drawn by [scripts/og-image.html](scripts/og-image.html). To regenerate it after changing that page, run:
+
+```bash
+make og           # headless Chrome screenshots the page → src/main/resources/static/og.png
+```
+
+The tags point at `https://wiktrix.chol.dev/og.png`, because preview crawlers need an absolute URL.
 
 ## Native image
 
