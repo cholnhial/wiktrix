@@ -38,9 +38,9 @@ T
 - When the column is complete, the byte count glows. Then the column fades from the top down, so the numbers go last.
 - Bot edits fall in a darker green.
 - The dim, mirrored glyphs in between are plain rain, as in the film.
-- Hover a column to hold it: it stops and magnifies in place so you can read it. Move away and it carries on falling or fading from where it stopped.
+- Hover a column to hold it: its letters unfold into a centred line you can read. Move away and they snap back into the column, which carries on falling.
 - Click a column to open the article on Wikipedia.
-- On touch screens, tap a column to hold it, tap it again to open the article, and tap anywhere else to let it go.
+- On touch screens, tap a column to unfold it, tap it again to open the article, and tap anywhere else to fold it back.
 
 | Key | Does |
 |-----|------|
