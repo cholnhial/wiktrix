@@ -2,9 +2,21 @@
 
 **Live Wikipedia edits as Matrix code rain.** Every edit to English Wikipedia falls down the screen as it happens, one column per edit, in green phosphor on black.
 
-![Wiktrix: live edits falling as green code rain](images/wiktrix.jpg)
+**▶ Live demo: [wiktrix.chol.dev](https://wiktrix.chol.dev)**
+
+![Wiktrix in action: enter the Wiktrix, Morpheus's tip card slides in, then hovering a column unfolds it into a readable line](images/wiktrix.gif)
 
 Wiktrix is a fork of [Dan Vega's `stream-source-live-edits`](https://github.com/danvega/stream-source-live-edits). Dan built it to demo [stream-source](https://spring.io/blog/2026/12/01/stream-source-announcement), Spring's new library for streaming with plain blocking loops on virtual threads. The backend is still his demo. The page on top is new.
+
+## How this came about
+
+These are exciting times. Dan Vega was just announcing stream-source on Twitter. Right now I don't know very much about it, but I imagine it's very relevant to how LLMs stream text to you. I basically skimmed it.
+
+I was excited and wanted what Dan had done to be presented as Matrix rain, so I fired up Claude. This took me less than a day to complete, roughly 3 hours, and I was impressed with the results.
+
+I think we can add other things, like white rabbits, and encourage people to go down the rabbit hole like Neo.
+
+Thanks to Dan for being an amazing developer advocate and keeping us updated on all things Spring. I hope to dive deep into stream-source.
 
 ## Reading the rain
 
@@ -41,7 +53,7 @@ T
 - Hover a column to hold it: its letters unfold into a centred line you can read, with the full title and editor name. If a line is too long for the box, it scrolls in a loop. Move away and the letters snap back into the column, which carries on falling.
 - Click a column to open the article on Wikipedia.
 - On touch screens, tap a column to unfold it, tap it again to open the article, and tap anywhere else to fold it back.
-- **First visit?** Morpheus slides in from the left on an old TV. He tells you to hover a column's numbers, and a pulsing cloud marks one of them. He comes back every 40 seconds until you hold your first column, then stays away for the rest of the browser session. Click the TV to send him off early.
+- **First visit?** A tip card with a talking Morpheus slides in from the right (on phones it pops up in the middle) and tells you to hover a column's number. A pulsing cloud marks one of the numbers. He nags every 10 seconds or so until you hold your first column, then stays away for the rest of the browser session. × closes the card for now.
 
 | Key | Does |
 |-----|------|

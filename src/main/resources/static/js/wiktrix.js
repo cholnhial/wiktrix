@@ -560,11 +560,11 @@
     return { x: columnX(d.col), y: rowY(d.top + mid) + fontSize / 2 };
   }
 
-  /** Is this spot hidden behind Morpheus? (His box, from layout, so the slide-in doesn't matter.) */
+  /** Is this spot hidden behind the tip card? */
   function behindGuide({ x, y }) {
     const pad = fontSize * 2;
-    const r = { x: guideEl.offsetLeft - pad, y: guideEl.offsetTop - pad, w: guideEl.offsetWidth + 2 * pad, h: guideEl.offsetHeight + 2 * pad };
-    return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+    const r = guideEl.getBoundingClientRect();
+    return x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad;
   }
 
   /** A soft, pulsing green cloud behind one column's byte count: "hover here". */
@@ -572,7 +572,8 @@
     if (!beacon || !edits.includes(beacon) || beacon.zoom > 0 || lifeLeft(beacon) < 700 || behindGuide(numberSpot(beacon))) {
       // Prefer a finished column with the most life left; otherwise the column closest to finishing.
       // Never one whose number is hidden behind Morpheus himself.
-      const visible = edits.filter((d) => d.zoom === 0 && !behindGuide(numberSpot(d)));
+      const onScreen = ({ y }) => y > fontSize * 2 && y < H - fontSize * 3;
+      const visible = edits.filter((d) => d.zoom === 0 && onScreen(numberSpot(d)) && !behindGuide(numberSpot(d)));
       const finished = visible.filter((d) => d.doneAt && lifeLeft(d) > 1500);
       const writing = visible.filter((d) => !d.doneAt);
       beacon = finished.sort((a, b) => lifeLeft(b) - lifeLeft(a))[0]
@@ -786,9 +787,9 @@
 
   // ---------------------------------------------------------------- Morpheus, the guide
 
-  const GUIDE_FIRST_MS = 6000;   // after the first edit arrives
-  const GUIDE_STAY_MS = 10000;   // after he finishes talking
-  const GUIDE_AGAIN_MS = 40000;  // between visits, until the visitor has held a column
+  const GUIDE_FIRST_MS = 4000;   // after the first edit arrives
+  const GUIDE_STAY_MS = 6000;    // after he finishes talking
+  const GUIDE_AGAIN_MS = 10000;  // between visits: he keeps nagging until the visitor holds a column
   const GUIDED_KEY = 'wiktrix.guided';
 
   const guideEl = document.getElementById('morpheus');
@@ -796,9 +797,9 @@
   const guideSr = document.getElementById('morpheus-sr');
   const touchOnly = matchMedia('(hover: none)').matches;
   const GUIDE_LINES = [
-    'What if I told you every falling column is someone editing Wikipedia, right now? Hover over the numbers at the end of one to read it.',
-    'You have to see it for yourself. Hover over a column\'s numbers.',
-    'Don\'t just watch the code fall. Hover over the numbers and read it.',
+    'Hover over the number at the end of a falling column. It holds still and unfolds so you can read the edit.',
+    'You\'re only watching the code. Hover over a column\'s number to hold it and read it.',
+    'Every column is a live edit. Hover over its number to hold it and read the message.',
   ].map((line) => (touchOnly ? line.replace(/Hover over/g, 'Tap') : line));
 
   let guided = readGuided();     // has the visitor held a column this session?
@@ -871,7 +872,7 @@
     }
   }
 
-  guideEl.addEventListener('click', () => {   // dismissed for now; he still comes back until the first hold
+  guideEl.querySelector('.tip-close').addEventListener('click', () => {   // closed for now; he still comes back until the first hold
     clearTimeout(guideTimer);
     hideGuide();
     scheduleGuide(GUIDE_AGAIN_MS);
