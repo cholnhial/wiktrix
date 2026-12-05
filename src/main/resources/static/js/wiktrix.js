@@ -664,13 +664,14 @@
     }
   }
 
+  /** Opens the edit's article in the built-in browser, and lets go of the column. */
   function openEdit(d) {
     if (!d.edit.url) return;
-    if (isFullscreen()) {
-      openingLink = true;
-      setTimeout(() => { openingLink = false; }, 1500);
-    }
-    window.open(d.edit.url, '_blank', 'noopener');
+    held = null;
+    pinned = false;
+    released = d;
+    pointer = null;
+    browser.open(d.edit.url);
   }
 
   // ---------------------------------------------------------------- frame loop
@@ -820,7 +821,7 @@
   }
 
   function showGuide() {
-    if (!entered || guided) return;
+    if (!entered || guided || browser.isOpen()) return;
     guideOn = true;
     guideEl.classList.add('shown');
     say(GUIDE_LINES[guideLine++ % GUIDE_LINES.length], () => {
@@ -881,6 +882,7 @@
   // ---------------------------------------------------------------- entering and leaving
 
   const enterButton = document.getElementById('enter');
+  const browser = window.wiktrixBrowser;
   let openingLink = false;
   let idleTimer = 0;
 
@@ -930,6 +932,7 @@
     hideGuide();
     clearTimeout(guideTimer);
     guideScheduled = false;
+    browser.close();
 
     fadeAudio(0, 900, () => audio.pause());
     if (isFullscreen()) {
@@ -947,8 +950,12 @@
 
   function onFullscreenChange() {
     if (isFullscreen() || !entered) return;
-    if (openingLink) {            // opening an edit in a new tab drops fullscreen; stay in the rain
+    if (openingLink) {            // a link opening in a new tab drops fullscreen; stay in the rain
       openingLink = false;
+      return;
+    }
+    if (browser.isOpen()) {       // Esc while reading: the browser eats the key, so close the page, not Wiktrix
+      browser.close();
       return;
     }
     leave();                      // Esc in fullscreen lands here: the browser eats the key itself
@@ -959,12 +966,26 @@
   enterButton.addEventListener('pointerenter', () => { audio.preload = 'auto'; }, { once: true });
   enterButton.addEventListener('focus', () => { audio.preload = 'auto'; }, { once: true });
 
+  browser.onLeave(() => {        // a link is opening in a new tab, which drops fullscreen
+    if (!isFullscreen()) return;
+    openingLink = true;
+    setTimeout(() => { openingLink = false; }, 1500);
+  });
+  browser.onClose(() => {
+    nudgeIdle();
+    if (entered) scheduleGuide(GUIDE_AGAIN_MS);
+  });
+
   document.addEventListener('fullscreenchange', onFullscreenChange);
   document.addEventListener('webkitfullscreenchange', onFullscreenChange);
 
   document.addEventListener('keydown', (event) => {
     if (!entered || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.key === 'Escape') leave();
+    if (event.key === 'Escape' && browser.isOpen()) {
+      event.preventDefault();
+      browser.close();
+    }
+    else if (event.key === 'Escape') leave();
     else if (event.key === 'm' || event.key === 'M') audio.muted = !audio.muted;
     else if ((event.key === 'f' || event.key === 'F') && !isFullscreen()) goFullscreen();
   });

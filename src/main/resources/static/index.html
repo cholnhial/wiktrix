@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- The built-in browser shows other sites' pages: defense in depth on top of its sanitizer. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https:; connect-src 'self' https://*.wikipedia.org; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Wiktrix · live Wikipedia edits as code rain</title>
   <meta name="description" content="Watch edits to English Wikipedia fall as Matrix code rain, live. A stream-source demo.">
   <meta name="theme-color" content="#000000">
@@ -130,7 +132,28 @@
 </aside>
 <p id="morpheus-sr" class="sr-only" aria-live="polite"></p>
 
+<!-- The built-in browser: an edit (and every link in it) opens here, so nobody has to leave the rain. -->
+<dialog id="browser" class="browser" aria-label="Wiktrix browser">
+  <div class="wb-bar">
+    <button type="button" class="wb-btn wb-back" aria-label="Back" title="Back (Alt+←)" aria-disabled="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4.5M10.5 6l-6 6 6 6"/></svg>
+    </button>
+    <button type="button" class="wb-btn wb-forward" aria-label="Forward" title="Forward (Alt+→)" aria-disabled="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15.5M13.5 6l6 6-6 6"/></svg>
+    </button>
+    <input class="wb-url" type="text" readonly aria-label="Address" spellcheck="false" autocomplete="off">
+    <button type="button" class="wb-btn wb-close" aria-label="Close browser" title="Close (Esc)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 5.5l13 13M18.5 5.5l-13 13"/></svg>
+    </button>
+  </div>
+  <div class="wb-progress" aria-hidden="true"></div>
+  <div class="wb-page" tabindex="0">
+    <article class="wb-article" aria-live="polite"></article>
+  </div>
+</dialog>
+
 <audio id="soundtrack" src="audio/matrix.mp3" preload="none" loop></audio>
+<script src="js/browser.js"></script>
 <script src="js/wiktrix.js"></script>
 </body>
 </html>

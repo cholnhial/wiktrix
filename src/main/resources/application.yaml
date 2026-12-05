@@ -13,3 +13,5 @@ server:
 wiktrix:
   # Each viewer opens its own connection to Wikimedia. Past this many, /edits answers 503.
   max-streams: 50
+  # The built-in browser fetches pages off Wikipedia through /page. Past this many at once, it answers 503.
+  max-fetches: 20
