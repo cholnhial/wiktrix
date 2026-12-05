@@ -233,7 +233,7 @@ body.entered .repos {
 
 @keyframes blink { 50% { opacity: 0; } }
 
-/* Tip card: Morpheus slides in from the right (a popup on phones) to show new visitors what to do */
+/* Tip card: Morpheus slides in from the right (a centered popup on phones, either orientation) to show new visitors what to do */
 
 .sr-only {
   position: absolute;
@@ -415,14 +415,17 @@ body.entered .repos {
 @keyframes flicker { 0%, 100% { opacity: 1; } 3% { opacity: .9; } 4% { opacity: 1; } 61% { opacity: .94; } 62% { opacity: 1; } }
 @keyframes nudge { 0%, 70%, 100% { transform: none; } 78% { transform: rotate(-12deg) scale(1.1); } 86% { transform: rotate(10deg) scale(1.1); } }
 
-/* Phones: a popup in the middle of the screen; the rain stays visible around it */
-@media (max-width: 720px) {
+/* Phones (either orientation): a compact popup in the middle of the screen, with room to see the rain around it */
+@media (max-width: 720px), (max-height: 500px) and (pointer: coarse) {
   .tip {
     left: 50%;
     top: 50%;
     right: auto;
     bottom: auto;
-    width: min(320px, calc(100vw - 32px));
+    width: min(280px, calc(100vw - 64px));
+    max-height: calc(100vh - 64px);
+    max-height: calc(100dvh - 64px);
+    padding: 10px 12px 12px;
     opacity: 0;
     transform: translate(-50%, -50%) scale(.85);
     transition: transform .35s cubic-bezier(.2, .9, .25, 1.2), opacity .25s, visibility 0s linear .35s;
@@ -434,7 +437,41 @@ body.entered .repos {
     transition: transform .35s cubic-bezier(.2, .9, .25, 1.2), opacity .25s, visibility 0s;
   }
 
-  .said { font-size: 14px; }
+  /* a proper square to tap */
+  .tip-close {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 1px solid var(--green);
+    background: var(--black);
+    color: var(--green);
+    font-size: 22px;
+    box-shadow: var(--glow);
+  }
+
+  .tip-close:active { background: rgba(0, 255, 65, .2); }
+
+  .who { margin-top: 10px; }
+  .said { min-height: 2.5em; font-size: 13px; }
+}
+
+/* Landscape phones: the screen beside the words, so the card fits the short height */
+@media (max-height: 500px) and (pointer: coarse) {
+  .tip {
+    width: min(520px, calc(100vw - 96px));
+    display: grid;
+    grid-template-columns: 44% 1fr;
+    grid-template-rows: auto auto 1fr;
+    column-gap: 14px;
+    align-items: start;
+  }
+
+  .tip-head { grid-column: 1 / -1; }
+  .tip .screen { grid-column: 1; grid-row: 2 / span 2; }
+  .tip .who { grid-column: 2; grid-row: 2; margin-top: 0; }
+  .tip .said { grid-column: 2; grid-row: 3; }
 }
 
 @media (max-width: 720px) {
@@ -462,6 +499,7 @@ body.entered .repos {
   .tip { transform: none; }
   .tip.shown { opacity: 1; transition: opacity .3s, visibility 0s; }
 }
-@media (prefers-reduced-motion: reduce) and (max-width: 720px) {
+@media (prefers-reduced-motion: reduce) and (max-width: 720px),
+       (prefers-reduced-motion: reduce) and (max-height: 500px) and (pointer: coarse) {
   .tip, .tip.shown { transform: translate(-50%, -50%); }
 }
