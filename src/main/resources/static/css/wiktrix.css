@@ -102,6 +102,24 @@ body.entered.idle #rain { cursor: none; }
   color: var(--mid);
 }
 
+/* Sound toggle, bottom left: the one corner the tip card, repo links and signal never use.
+   Styled by .wb-btn; dims while the rain is idle so it stays out of the way. */
+
+.sound {
+  position: fixed;
+  left: max(20px, env(safe-area-inset-left));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 2;
+}
+
+.wb-btn.sound { transition: background .2s, color .2s, box-shadow .2s, border-color .2s, opacity .4s; }
+
+.sound[aria-pressed="false"] { border-color: var(--mid); color: var(--mid); }
+.sound[aria-pressed="true"] .sound-off,
+.sound[aria-pressed="false"] .sound-on { display: none; }
+
+body.entered.idle .sound:not(:hover):not(:focus-visible) { opacity: .35; }
+
 /* Entry page */
 
 .gate {
@@ -112,7 +130,7 @@ body.entered.idle #rain { cursor: none; }
   place-content: center;
   justify-items: center;
   gap: 28px;
-  padding: 72px 20px 24px;
+  padding: 72px 20px;
   overflow-y: auto;
 }
 

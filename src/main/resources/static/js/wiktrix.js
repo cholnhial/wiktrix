@@ -775,8 +775,36 @@
 
   // ---------------------------------------------------------------- soundtrack
 
+  const SOUND_KEY = 'wiktrix.sound';
   const audio = document.getElementById('soundtrack');
+  const soundButton = document.getElementById('sound');
+  let soundOn = readSound();     // off unless the visitor turned it on
   let fading = 0;
+
+  function readSound() {
+    try { return localStorage.getItem(SOUND_KEY) === '1'; }
+    catch (ignored) { return false; }
+  }
+
+  function toggleSound() {
+    soundOn = !soundOn;
+    try { localStorage.setItem(SOUND_KEY, soundOn ? '1' : '0'); }
+    catch (ignored) { /* private mode: it just won't be remembered */ }
+    soundButton.setAttribute('aria-pressed', String(soundOn));
+    if (soundOn) {
+      audio.preload = 'auto';
+      if (entered) startMusic(800);
+    }
+    else {
+      fadeAudio(0, 400, () => audio.pause());
+    }
+  }
+
+  function startMusic(ms) {
+    clearInterval(fading);
+    if (audio.paused) audio.volume = 0;
+    audio.play().then(() => fadeAudio(0.8, ms)).catch(() => {});   // no sound is fine
+  }
 
   function fadeAudio(to, ms, then) {
     clearInterval(fading);
@@ -913,9 +941,7 @@
     document.body.classList.add('entered');
     goFullscreen();
 
-    clearInterval(fading);
-    audio.volume = 0;
-    audio.play().then(() => fadeAudio(0.8, 2500)).catch(() => {});   // no sound is fine
+    if (soundOn) startMusic(2500);
 
     connect();
     nudgeIdle();
@@ -968,9 +994,12 @@
   }
 
   enterButton.addEventListener('click', enter);
-  // Start fetching the soundtrack once the visitor shows interest, not on every page view.
-  enterButton.addEventListener('pointerenter', () => { audio.preload = 'auto'; }, { once: true });
-  enterButton.addEventListener('focus', () => { audio.preload = 'auto'; }, { once: true });
+  // Start fetching the soundtrack once the visitor shows interest, and only if they want sound.
+  const preloadSound = () => { if (soundOn) audio.preload = 'auto'; };
+  enterButton.addEventListener('pointerenter', preloadSound, { once: true });
+  enterButton.addEventListener('focus', preloadSound, { once: true });
+  soundButton.addEventListener('click', toggleSound);
+  soundButton.setAttribute('aria-pressed', String(soundOn));
 
   browser.onLeave(() => {        // a link is opening in a new tab, which drops fullscreen
     if (!isFullscreen()) return;
@@ -986,13 +1015,17 @@
   document.addEventListener('webkitfullscreenchange', onFullscreenChange);
 
   document.addEventListener('keydown', (event) => {
-    if (!entered || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+    if (event.key === 'm' || event.key === 'M') {   // on the gate too, so sound can be chosen before entering
+      toggleSound();
+      return;
+    }
+    if (!entered) return;
     if (event.key === 'Escape' && browser.isOpen()) {
       event.preventDefault();
       browser.close();
     }
     else if (event.key === 'Escape') leave();
-    else if (event.key === 'm' || event.key === 'M') audio.muted = !audio.muted;
     else if ((event.key === 'f' || event.key === 'F') && !isFullscreen()) goFullscreen();
   });
 

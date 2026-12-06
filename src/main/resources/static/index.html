@@ -64,10 +64,19 @@
   </section>
 
   <button id="enter" class="enter" type="button">ENTER THE WIKTRIX</button>
-  <p class="hint">sound on · M to mute · Esc to exit</p>
+  <p class="hint">M for sound · Esc to exit</p>
 </main>
 
 <p id="signal" class="signal" role="status" aria-live="polite" hidden></p>
+
+<!-- The soundtrack is off until the visitor turns it on; the choice is remembered. -->
+<button id="sound" class="wb-btn sound" type="button" aria-pressed="false" aria-label="Sound" title="Sound (M)">
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M3.5 9.5h4l5-4v13l-5-4h-4z"/>
+    <path class="sound-on" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>
+    <path class="sound-off" d="M16 9.5l5 5M21 9.5l-5 5"/>
+  </svg>
+</button>
 
 <!-- Tip card: Morpheus shows first-time visitors that a column can be held and read. -->
 <aside id="morpheus" class="tip" aria-label="Tip">
