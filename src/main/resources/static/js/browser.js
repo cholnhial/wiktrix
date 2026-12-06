@@ -11,6 +11,7 @@
   'use strict';
 
   const HTML_NS = 'http://www.w3.org/1999/xhtml';
+  const VERSION = new URL(document.currentScript.src).search;   // ?v=<commit>, passed on to what we load later
   const CACHE_SIZE = 30;
 
   const dialog = document.getElementById('browser');
@@ -128,7 +129,7 @@
     if (!readability) {
       readability = new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = 'js/vendor/Readability.js';
+        script.src = `js/vendor/Readability.js${VERSION}`;
         script.onload = () => resolve(window.Readability);
         script.onerror = () => {
           readability = null;

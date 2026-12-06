@@ -23,6 +23,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Give the CSS and JS links a new address every deploy, so no browser keeps running old code
+      # out of its cache. Locally they stay ?v=dev.
+      - name: Stamp asset versions
+        run: |
+          VERSION="${GITHUB_SHA::7}"
+          sed -i "s/?v=dev/?v=$VERSION/g" src/main/resources/static/index.html
+          if grep -q '?v=dev' src/main/resources/static/index.html; then echo 'unstamped asset link left'; exit 1; fi
+          test "$(grep -c "?v=$VERSION" src/main/resources/static/index.html)" -ge 3
+
       # GraalVM Community from GitHub releases: Oracle's "latest 25" download currently 404s,
       # and native:compile needs the latest 25.x for the current reachability-metadata schema.
       - name: Set up GraalVM
@@ -50,6 +59,9 @@ jobs:
                       /fonts/share-tech-mono-latin-400-normal.woff2 /audio/matrix.mp3; do
             curl -fsS -o /dev/null "http://127.0.0.1:8099$path"
           done
+          # The page links this commit's assets, and is never served from cache without checking.
+          curl -fsS http://127.0.0.1:8099/ | grep -q "js/browser.js?v=${GITHUB_SHA::7}"
+          curl -fsSI http://127.0.0.1:8099/ | grep -qi '^cache-control: no-cache'
           # The soundtrack must stream: a byte range comes back as 206 Partial Content.
           test "$(curl -sS -o /dev/null -w '%{http_code}' -H 'Range: bytes=0-1023' http://127.0.0.1:8099/audio/matrix.mp3)" = 206
           # Proves the stream-source pipeline, outbound TLS and Jackson's record binding all work natively.

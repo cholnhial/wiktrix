@@ -6,6 +6,14 @@ spring:
   threads:
     virtual:
       enabled: true   # every request runs on a virtual thread, so a blocking loop is cheap
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          # The browser checks index.html on every visit (a cheap 304 when nothing changed), so it
+          # always sees the latest ?v=<commit> asset links. nginx's `expires` replaces this header for
+          # the css, js, fonts and audio it caches longer.
+          no-cache: true
 server:
   port: ${PORT:8080}
   shutdown: immediate # open streams never finish on their own, so don't wait for them

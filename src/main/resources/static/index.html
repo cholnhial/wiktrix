@@ -26,7 +26,8 @@
   <meta name="twitter:image:alt" content="WIKTRIX in glowing green over falling columns of live Wikipedia edits">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/share-tech-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="css/wiktrix.css">
+  <!-- The ?v= on CSS and JS links is stamped with the commit on deploy (deploy.yml), so browsers fetch new code at once. -->
+  <link rel="stylesheet" href="css/wiktrix.css?v=dev">
 </head>
 <body>
 <canvas id="rain" aria-hidden="true"></canvas>
@@ -165,7 +166,7 @@
 </dialog>
 
 <audio id="soundtrack" src="audio/matrix.mp3" preload="none" loop></audio>
-<script src="js/browser.js"></script>
-<script src="js/wiktrix.js"></script>
+<script src="js/browser.js?v=dev"></script>
+<script src="js/wiktrix.js?v=dev"></script>
 </body>
 </html>
