@@ -56,4 +56,20 @@ class EditTest {
         assertThat(edit.oldRevision()).isZero();
         assertThat(edit.newRevision()).isEqualTo(42);
     }
+
+    @Test
+    void readsAnEditFromATopicPrediction() {
+        Edit edit = Edit.fromPrediction(json.readTree("""
+                {"wiki_id":"enwiki","page_change_kind":"edit",
+                 "meta":{"uri":"https://en.wikipedia.org/wiki/Neo_(The_Matrix)"},
+                 "page":{"page_title":"Neo_(The_Matrix)","namespace_id":0},
+                 "revision":{"rev_id":1200,"rev_parent_id":1199,"rev_size":1250,
+                             "editor":{"user_text":"Trinity","is_bot":false,"edit_count":6741}},
+                 "prior_state":{"revision":{"rev_id":1199,"rev_size":1000}},
+                 "predicted_classification":{"predictions":["Culture.Media.Films"]}}
+                """));
+
+        assertThat(edit).isEqualTo(new Edit("enwiki", "Neo (The Matrix)", "Trinity", false, "edit", 250,
+                "https://en.wikipedia.org/wiki/Neo_(The_Matrix)", 1199, 1200));
+    }
 }

@@ -732,18 +732,24 @@
 
   // ---------------------------------------------------------------- the edit stream
 
+  const QUIET_MS = 10000;        // a narrow channel can go a while between edits: say so
+
   let source = null;
   let receiving = false;
   let retry = 0;
+  let quiet = 0;
 
   function connect() {
     clearTimeout(retry);
+    clearTimeout(quiet);
     receiving = false;
-    signal('CONNECTING TO WIKIPEDIA');
-    source = new EventSource('edits?wiki=enwiki');
+    signal(channel === 'all' ? 'CONNECTING TO WIKIPEDIA' : 'TUNING TO ' + channelLabel(channel));
+    quiet = setTimeout(() => entered && !receiving && signal('QUIET CHANNEL. LISTENING'), QUIET_MS);
+    source = new EventSource('edits?wiki=enwiki&channel=' + encodeURIComponent(channel));
     source.onmessage = (event) => {
       if (!receiving) {
         receiving = true;
+        clearTimeout(quiet);
         signal(null);
         if (!guideScheduled) {             // first edit of this visit: Morpheus drops by once the rain fills in
           guideScheduled = true;
@@ -768,10 +774,161 @@
 
   function disconnect() {
     clearTimeout(retry);
+    clearTimeout(quiet);
     if (source) source.close();   // the server sees its next write fail and hangs up on Wikipedia
     source = null;
     receiving = false;
   }
+
+  // ---------------------------------------------------------------- channels
+
+  const CHANNEL_PARAM = 'channel';
+  const GROUP_NAMES = { TOPICS: 'TOPICS', REGIONS: 'REGIONS', SIGNALS: 'SIGNALS' };
+
+  const channelEl = document.getElementById('channel');
+  const channelButton = channelEl.querySelector('.channel-btn');
+  const channelName = channelEl.querySelector('.channel-name');
+  const channelList = document.getElementById('channel-list');
+  let channels = [];             // [{id, label, group}] from the server, in menu order
+  let channel = 'all';
+  let channelActive = -1;        // index into channels of the keyboard-highlighted option
+  let swallowClick = false;      // the click that closed the menu shouldn't also open an edit
+
+  function channelLabel(id) {
+    const found = channels.find((c) => c.id === id);
+    return found ? found.label : 'ALL EDITS';
+  }
+
+  function menuOpen() {
+    return !channelList.hidden;
+  }
+
+  function buildChannels(list) {
+    channels = list;
+    channelList.textContent = '';
+    let group = null;
+    list.forEach((c) => {
+      if (c.group !== group && GROUP_NAMES[c.group]) {
+        const head = document.createElement('li');
+        head.className = 'channel-group';
+        head.setAttribute('role', 'presentation');
+        head.textContent = GROUP_NAMES[c.group];
+        channelList.append(head);
+      }
+      group = c.group;
+      const option = document.createElement('li');
+      option.id = 'ch-' + c.id;
+      option.className = 'channel-option';
+      option.setAttribute('role', 'option');
+      option.dataset.id = c.id;
+      option.textContent = c.label;
+      channelList.append(option);
+    });
+
+    const asked = new URLSearchParams(location.search).get(CHANNEL_PARAM);
+    if (asked && channels.some((c) => c.id === asked)) channel = asked;
+    else if (asked) writeChannelParam('all');         // an old or mistyped link: fall back to everything
+    renderChannel();
+    channelEl.hidden = false;
+  }
+
+  function renderChannel() {
+    channelName.textContent = channelLabel(channel);
+    for (const option of channelList.querySelectorAll('[role="option"]')) {
+      option.setAttribute('aria-selected', String(option.dataset.id === channel));
+    }
+  }
+
+  function writeChannelParam(id) {
+    const url = new URL(location.href);
+    if (id === 'all') url.searchParams.delete(CHANNEL_PARAM);
+    else url.searchParams.set(CHANNEL_PARAM, id);
+    history.replaceState(history.state, '', url);
+  }
+
+  function selectChannel(id) {
+    closeMenu(true);
+    if (id === channel) return;
+    channel = id;
+    renderChannel();
+    writeChannelParam(id);
+    if (!entered) return;
+    disconnect();
+    pending.length = 0;          // what's already falling drains away; the new channel falls in behind it
+    connect();
+  }
+
+  function highlight(index) {
+    channelActive = clamp(index, 0, channels.length - 1);
+    const option = document.getElementById('ch-' + channels[channelActive].id);
+    for (const o of channelList.querySelectorAll('.active')) o.classList.remove('active');
+    option.classList.add('active');
+    channelList.setAttribute('aria-activedescendant', option.id);
+    option.scrollIntoView({ block: 'nearest' });
+  }
+
+  function openMenu() {
+    if (menuOpen()) return;
+    channelList.hidden = false;
+    channelEl.classList.add('open');
+    channelButton.setAttribute('aria-expanded', 'true');
+    highlight(Math.max(0, channels.findIndex((c) => c.id === channel)));
+    channelList.focus({ preventScroll: true });
+  }
+
+  function closeMenu(refocus) {
+    if (!menuOpen()) return;
+    channelList.hidden = true;
+    channelEl.classList.remove('open');
+    channelButton.setAttribute('aria-expanded', 'false');
+    channelList.removeAttribute('aria-activedescendant');
+    if (refocus) channelButton.focus({ preventScroll: true });
+  }
+
+  channelButton.addEventListener('click', () => (menuOpen() ? closeMenu(true) : openMenu()));
+  channelButton.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      openMenu();
+    }
+  });
+
+  channelList.addEventListener('click', (event) => {
+    const option = event.target.closest('[role="option"]');
+    if (option) selectChannel(option.dataset.id);
+  });
+  channelList.addEventListener('pointermove', (event) => {
+    const option = event.target.closest('[role="option"]');
+    if (option) highlight(channels.findIndex((c) => c.id === option.dataset.id));
+  });
+  channelList.addEventListener('keydown', (event) => {
+    switch (event.key) {
+      case 'ArrowDown': highlight(channelActive + 1); break;
+      case 'ArrowUp': highlight(channelActive - 1); break;
+      case 'Home': highlight(0); break;
+      case 'End': highlight(channels.length - 1); break;
+      case 'Enter':
+      case ' ': selectChannel(channels[channelActive].id); break;
+      case 'Escape': closeMenu(true); break;
+      case 'Tab': closeMenu(false); return;   // let focus move on
+      default: return;
+    }
+    event.preventDefault();
+    event.stopPropagation();    // keep Esc from leaving the Wiktrix
+  });
+
+  // A press anywhere else closes the menu, and only closes it.
+  document.addEventListener('pointerdown', (event) => {
+    if (!menuOpen() || channelEl.contains(event.target)) return;
+    closeMenu(false);
+    swallowClick = true;
+    setTimeout(() => { swallowClick = false; }, 400);
+  }, true);
+
+  fetch('channels')
+    .then((response) => (response.ok ? response.json() : Promise.reject(response.status)))
+    .then(buildChannels)
+    .catch(() => { /* no menu: the rain stays on every edit */ });
 
   // ---------------------------------------------------------------- soundtrack
 
@@ -964,6 +1121,7 @@
     hideGuide();
     clearTimeout(guideTimer);
     guideScheduled = false;
+    closeMenu(false);
     browser.close();
 
     fadeAudio(0, 900, () => audio.pause());
@@ -988,6 +1146,10 @@
     }
     if (browser.isOpen()) {       // Esc while reading: the browser eats the key, so close the page, not Wiktrix
       browser.close();
+      return;
+    }
+    if (menuOpen()) {             // Esc with the channel menu open: close the menu, not Wiktrix
+      closeMenu(true);
       return;
     }
     leave();                      // Esc in fullscreen lands here: the browser eats the key itself
@@ -1021,7 +1183,11 @@
       return;
     }
     if (!entered) return;
-    if (event.key === 'Escape' && browser.isOpen()) {
+    if (event.key === 'Escape' && menuOpen()) {
+      event.preventDefault();
+      closeMenu(true);
+    }
+    else if (event.key === 'Escape' && browser.isOpen()) {
       event.preventDefault();
       browser.close();
     }
@@ -1040,7 +1206,7 @@
   });
 
   canvas.addEventListener('click', (event) => {
-    if (!entered) return;
+    if (!entered || swallowClick) return;
     const x = event.clientX;
     const y = event.clientY;
     if (held && isOver(held, x, y)) {

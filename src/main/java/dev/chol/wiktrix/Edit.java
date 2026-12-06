@@ -23,4 +23,21 @@ public record Edit(String wiki, String title, String user, boolean bot, String t
                 revision.path("old").asLong(0),
                 revision.path("new").asLong(0));
     }
+
+    /** Reads an article edit off the topic stream, which describes the revision before and after it. */
+    static Edit fromPrediction(JsonNode event) {
+        JsonNode revision = event.path("revision");
+        JsonNode editor = revision.path("editor");
+        JsonNode prior = event.path("prior_state").path("revision");
+        return new Edit(
+                event.path("wiki_id").asString(""),
+                event.path("page").path("page_title").asString("").replace('_', ' '),
+                editor.path("user_text").asString(""),
+                editor.path("is_bot").asBoolean(false),
+                "edit",
+                revision.path("rev_size").asInt(0) - prior.path("rev_size").asInt(0),
+                event.path("meta").path("uri").asString(""),
+                revision.path("rev_parent_id").asLong(prior.path("rev_id").asLong(0)),
+                revision.path("rev_id").asLong(0));
+    }
 }

@@ -16,10 +16,11 @@ import tools.jackson.databind.json.JsonMapper;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.concurrent.Semaphore;
 
 @RestController
-@RegisterReflectionForBinding(Edit.class)   // native image: Jackson writes the record reflectively
+@RegisterReflectionForBinding({Edit.class, Channel.Info.class})   // native image: Jackson writes the records reflectively
 class EditController {
 
     private static final Logger log = LoggerFactory.getLogger(EditController.class);
@@ -46,32 +47,41 @@ class EditController {
      * {@code wiktrix.max-streams} run at once. The rest get a 503.
      */
     @GetMapping(path = "/edits", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    void edits(@RequestParam(defaultValue = "enwiki") String wiki, HttpServletResponse response) throws Exception {
+    void edits(@RequestParam(defaultValue = "enwiki") String wiki, @RequestParam(defaultValue = "all") String channel,
+               HttpServletResponse response) throws Exception {
+        Channel tuned = Channel.byId(channel).orElse(null);
+        if (tuned == null) {
+            response.sendError(HttpStatus.BAD_REQUEST.value());
+            return;
+        }
         if (!streams.tryAcquire()) {
             log.warn("Turned away a viewer: all streams are in use");
             response.sendError(HttpStatus.SERVICE_UNAVAILABLE.value());
             return;
         }
         try {
-            stream(wiki, response);
+            stream(wiki, tuned, response);
         }
         finally {
             streams.release();
         }
     }
 
-    private void stream(String wiki, HttpServletResponse response) throws Exception {
+    /** The channels the rain can be tuned to, in menu order. */
+    @GetMapping("/channels")
+    List<Channel.Info> channels() {
+        return Channel.infos();
+    }
+
+    private void stream(String wiki, Channel channel, HttpServletResponse response) throws Exception {
         response.setContentType(MediaType.TEXT_EVENT_STREAM_VALUE);
         response.setHeader("X-Accel-Buffering", "no");   // tells nginx to pass each event straight through
         OutputStream out = response.getOutputStream();
-        log.info("Streaming {} on {}", wiki, Thread.currentThread());
+        log.info("Streaming {} ({}) on {}", wiki, channel.id(), Thread.currentThread());
 
-        try (Source<Edit> edits = wikipedia.edits()) {   // closing the Source hangs up on Wikipedia
-            while (edits.receiveNext()) {          // blocks until Wikipedia sends the next change
-                Edit edit = edits.next();
-                if (edit.wiki().equals(wiki)) {
-                    send(out, edit);               // throws when the browser has gone away
-                }
+        try (Source<Edit> edits = wikipedia.edits(channel, wiki)) {   // closing the Source hangs up on Wikipedia
+            while (edits.receiveNext()) {          // blocks until Wikipedia sends the next matching edit
+                send(out, edits.next());           // throws when the browser has gone away
             }
         }
     }

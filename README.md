@@ -36,7 +36,7 @@ i
 t
 y
 ·
-E  ← the change: EDIT, NEW, LOG or CATEGORIZE (then BOT for bot edits)
+E  ← the change: always EDIT (then BOT for bot edits)
 D
 I
 T
@@ -53,12 +53,14 @@ T
 - Hover a column to hold it: its letters unfold into a centred line you can read, with the full title and editor name. If a line is too long for the box, it scrolls in a loop. Move away and the letters snap back into the column, which carries on falling.
 - Click a column to open the article on Wikipedia.
 - On touch screens, tap a column to unfold it, tap it again to open the article, and tap anywhere else to fold it back.
+- Only edits fall, since they're the changes with a before and after to show.
+- **CHANNEL** (top centre) narrows the rain. ALL EDITS is the default. Topics (Sports, Science & Tech, Politics…) and regions (Africa, Asia…) come from the topic model Wikimedia runs on every article edit, published live as `mediawiki.page_outlink_topic_prediction_change.v1`. Signals pick edits by who made them or why: reverts, newcomers, humans only. The choice goes in the URL (`?channel=sports`), so a link opens on the same channel.
 - **First visit?** A tip card with a talking Morpheus slides in from the right (on phones it pops up in the middle) and tells you to hover a column's number. A pulsing cloud marks one of the numbers. He nags every 10 seconds or so until you hold your first column, then stays away for the rest of the browser session. × closes the card for now.
 
 | Key | Does |
 |-----|------|
 | **Esc** | Leave the Wiktrix and go back to the entry page |
-| **M** | Mute or unmute the soundtrack |
+| **M** | Turn the soundtrack on or off (it starts off; the speaker button, bottom left, does the same) |
 | **F** | Go back to fullscreen if you dropped out of it |
 
 ## Run it

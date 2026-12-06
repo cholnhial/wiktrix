@@ -120,6 +120,157 @@ body.entered.idle #rain { cursor: none; }
 
 body.entered.idle .sound:not(:hover):not(:focus-visible) { opacity: .35; }
 
+/* Channel picker, top centre (a full-width bar on phones). Only in the rain; under the tip card and the browser. */
+
+.channel {
+  position: fixed;
+  top: max(16px, env(safe-area-inset-top));
+  left: 50%;
+  z-index: 3;
+  width: min(440px, calc(100vw - 48px));
+  transform: translateX(-50%);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .8s ease, visibility 0s linear .8s;
+}
+
+.channel[hidden] { display: none; }
+
+body.entered .channel {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity .8s ease .4s, visibility 0s;
+}
+
+body.entered.idle .channel:not(:hover):not(:focus-within):not(.open) {
+  opacity: .35;
+  transition: opacity .4s;
+}
+
+.channel-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 40px;
+  padding: 0 10px 0 14px;
+  border: 1px solid var(--green);
+  border-radius: 0;
+  background: rgba(0, 0, 0, .86);
+  color: var(--green);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: var(--glow);
+  transition: background .2s, color .2s, box-shadow .2s;
+}
+
+.channel-btn:hover,
+.channel-btn:focus-visible,
+.channel.open .channel-btn {
+  outline: none;
+  background: rgba(0, 20, 6, .92);
+  box-shadow: 0 0 10px rgba(0, 255, 65, .8), inset 0 0 8px rgba(0, 255, 65, .25);
+}
+
+.channel-tag {
+  flex: none;
+  font-size: 10px;
+  letter-spacing: .18em;
+  color: var(--mid);
+}
+
+.channel-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14px;
+  letter-spacing: .18em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-shadow: var(--text-glow);
+}
+
+.channel-btn:hover .channel-name,
+.channel-btn:focus-visible .channel-name { color: var(--head); }
+
+.channel-btn svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: square;
+  filter: drop-shadow(0 0 3px rgba(0, 255, 65, .6));
+  transition: transform .25s;
+}
+
+.channel.open .channel-btn svg { transform: rotate(180deg); }
+
+.channel-list {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  max-height: min(60vh, 520px);
+  margin: 0;
+  padding: 6px 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  border: 1px solid var(--green);
+  background: var(--black);
+  box-shadow: var(--glow);
+  outline: none;
+  animation: wb-pill-in .2s ease-out;
+}
+
+.channel-list[hidden] { display: none; }
+
+.channel-group {
+  padding: 12px 14px 4px;
+  font-size: 10px;
+  letter-spacing: .32em;
+  color: var(--mid);
+}
+
+.channel-group:first-child { padding-top: 6px; }
+
+.channel-option {
+  position: relative;
+  padding: 7px 14px 7px 30px;
+  font-size: 13px;
+  letter-spacing: .14em;
+  cursor: pointer;
+}
+
+.channel-option.active {
+  background: rgba(0, 255, 65, .1);
+  color: var(--head);
+  text-shadow: var(--text-glow);
+}
+
+.channel-option[aria-selected="true"] { color: var(--head); text-shadow: var(--text-glow); }
+.channel-option[aria-selected="true"]::before {
+  content: "\25B8";
+  position: absolute;
+  left: 14px;
+  color: var(--green);
+}
+
+.channel-list::-webkit-scrollbar { width: 10px; }
+.channel-list::-webkit-scrollbar-track { background: var(--black); border-left: 1px solid var(--dark); }
+.channel-list::-webkit-scrollbar-thumb {
+  border: 1px solid var(--green);
+  background: rgba(0, 255, 65, .25);
+  box-shadow: inset 0 0 6px rgba(0, 255, 65, .6);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .channel-list { scrollbar-color: var(--mid) var(--black); scrollbar-width: thin; }
+}
+
 /* Entry page */
 
 .gate {
@@ -1005,6 +1156,26 @@ body.entered .repos {
 }
 
 @media (max-width: 720px) {
+  .channel {
+    top: max(12px, env(safe-area-inset-top));
+    left: max(12px, env(safe-area-inset-left));
+    right: max(12px, env(safe-area-inset-right));
+    width: auto;
+    transform: none;
+  }
+
+  .channel-btn { height: 44px; }
+  .channel-list { max-height: calc(100dvh - 96px); }
+  .channel-option { padding-top: 10px; padding-bottom: 10px; }
+
+  /* long channel names wrap instead of running off the screen */
+  .signal {
+    width: max-content;
+    max-width: calc(100vw - 32px);
+    white-space: normal;
+    text-align: center;
+  }
+
   .repos { top: 12px; right: 12px; gap: 10px; }
   .repos span { display: none; }
   .repos svg { width: 26px; height: 26px; }
@@ -1023,7 +1194,8 @@ body.entered .repos {
   .tip.speaking #mouth-open,
   .tip.speaking #jaw,
   .tip.speaking .head { animation: none; }
-  #rain, .gate, .repos { transition-duration: 0s; }
+  #rain, .gate, .repos, .channel, .channel-btn svg { transition-duration: 0s; }
+  .channel-list { animation: none; }
   .browser,
   .browser.shown { transform: none; transition: opacity .2s; }
   .wb-status::after,

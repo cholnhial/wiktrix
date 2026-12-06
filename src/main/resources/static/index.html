@@ -55,7 +55,7 @@
     <ol class="legend">
       <li>the article title</li>
       <li>the editor <span class="dim">(@name)</span></li>
-      <li>the change <span class="dim">(edit, new, log, categorize)</span></li>
+      <li>the change <span class="dim">(EDIT, plus BOT when a bot made it)</span></li>
       <li>the bytes added or removed <span class="dim">(+1532, -87)</span></li>
     </ol>
     <p class="credit">A demo of Spring's
@@ -77,6 +77,16 @@
     <path class="sound-off" d="M16 9.5l5 5M21 9.5l-5 5"/>
   </svg>
 </button>
+
+<!-- The channel the rain is tuned to: every edit, or only those on one topic, region or signal. Built from /channels. -->
+<div id="channel" class="channel" hidden>
+  <button class="channel-btn" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="channel-list">
+    <span class="channel-tag">CHANNEL</span>
+    <span class="channel-name">ALL EDITS</span>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+  </button>
+  <ul id="channel-list" class="channel-list" role="listbox" aria-label="Channel" tabindex="-1" hidden></ul>
+</div>
 
 <!-- Tip card: Morpheus shows first-time visitors that a column can be held and read. -->
 <aside id="morpheus" class="tip" aria-label="Tip">

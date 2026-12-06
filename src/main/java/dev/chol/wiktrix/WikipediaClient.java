@@ -32,11 +32,13 @@ class WikipediaClient {
         this.jsonMapper = jsonMapper;
     }
 
-    public Source<Edit> edits() {
+    /** The edits to {@code wiki} that {@code channel} lets through. Everything else is dropped before it's read into an Edit. */
+    public Source<Edit> edits(Channel channel, String wiki) {
+        Channel.Feed feed = channel.feed();
         return SourceTask.fromProducer((Sink<Edit> sink) -> {
 
             var body = client.get()
-                    .uri("/recentchange")
+                    .uri(feed.path())
                     .accept(MediaType.APPLICATION_JSON)
                     .retrieve()
                     .body(InputStream.class);
@@ -46,7 +48,10 @@ class WikipediaClient {
             try(var reader = new BufferedReader(new InputStreamReader(body, StandardCharsets.UTF_8))) {
                 String line;
                 while((line = reader.readLine()) != null) {
-                    sink.send(Edit.from(jsonMapper.readTree(line)));
+                    var event = jsonMapper.readTree(line);
+                    if (channel.accepts(event, wiki)) {
+                        sink.send(feed.toEdit(event));
+                    }
                 }
             }
 
