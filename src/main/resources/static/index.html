@@ -147,8 +147,20 @@
     </button>
   </div>
   <div class="wb-progress" aria-hidden="true"></div>
-  <div class="wb-page" tabindex="0">
-    <article class="wb-article" aria-live="polite"></article>
+  <div class="wb-stage">
+    <div class="wb-page" tabindex="0">
+      <article class="wb-article" aria-live="polite"></article>
+    </div>
+    <!-- What an edit changed: steps between the highlights. -->
+    <div class="wb-changes" hidden>
+      <span class="wb-changes-count" aria-live="polite"></span>
+      <button type="button" class="wb-btn wb-prev" aria-label="Previous change" title="Previous change (Alt+↑)" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>
+      </button>
+      <button type="button" class="wb-btn wb-next" aria-label="Next change" title="Next change (Alt+↓)" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+    </div>
   </div>
 </dialog>
 

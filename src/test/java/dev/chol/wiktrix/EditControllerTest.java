@@ -19,8 +19,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class EditControllerTest {
 
-    static final Edit ENGLISH = new Edit("enwiki", "Neo", "Trinity", false, "edit", 42, "https://en.wikipedia.org/wiki/Neo");
-    static final Edit GERMAN = new Edit("dewiki", "Morpheus", "Tank", true, "new", -7, "https://de.wikipedia.org/wiki/Morpheus");
+    static final Edit ENGLISH = new Edit("enwiki", "Neo", "Trinity", false, "edit", 42, "https://en.wikipedia.org/wiki/Neo", 41, 42);
+    static final Edit GERMAN = new Edit("dewiki", "Morpheus", "Tank", true, "new", -7, "https://de.wikipedia.org/wiki/Morpheus", 0, 7);
 
     @Nested
     @WebMvcTest(EditController.class)
@@ -45,7 +45,7 @@ class EditControllerTest {
                     .andExpect(header().string("X-Accel-Buffering", "no"))
                     .andExpect(content().string(
                             "data: {\"wiki\":\"enwiki\",\"title\":\"Neo\",\"user\":\"Trinity\",\"bot\":false,"
-                                    + "\"type\":\"edit\",\"sizeChange\":42,\"url\":\"https://en.wikipedia.org/wiki/Neo\"}\n\n"))
+                                    + "\"type\":\"edit\",\"sizeChange\":42,\"url\":\"https://en.wikipedia.org/wiki/Neo\",\"oldRevision\":41,\"newRevision\":42}\n\n"))
                     .andExpect(content().string(not(containsString("dewiki"))));
         }
     }

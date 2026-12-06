@@ -671,7 +671,13 @@
     pinned = false;
     released = d;
     pointer = null;
-    browser.open(d.edit.url);
+    browser.open(d.edit.url, diffOf(d.edit));
+  }
+
+  /** The two revisions either side of an edit, so the browser can show what changed. */
+  function diffOf(edit) {
+    if (edit.type !== 'edit' || !(edit.oldRevision > 0) || !(edit.newRevision > 0)) return undefined;
+    return { from: edit.oldRevision, to: edit.newRevision };
   }
 
   // ---------------------------------------------------------------- frame loop

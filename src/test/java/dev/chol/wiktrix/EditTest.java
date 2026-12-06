@@ -13,11 +13,12 @@ class EditTest {
     void readsAnEdit() {
         Edit edit = Edit.from(json.readTree("""
                 {"wiki":"enwiki","title":"Neo (The Matrix)","user":"Trinity","bot":false,"type":"edit",
-                 "length":{"old":1000,"new":1250},"meta":{"uri":"https://en.wikipedia.org/wiki/Neo_(The_Matrix)"}}
+                 "length":{"old":1000,"new":1250},"revision":{"old":1199,"new":1200},
+                 "meta":{"uri":"https://en.wikipedia.org/wiki/Neo_(The_Matrix)"}}
                 """));
 
         assertThat(edit).isEqualTo(new Edit("enwiki", "Neo (The Matrix)", "Trinity", false, "edit", 250,
-                "https://en.wikipedia.org/wiki/Neo_(The_Matrix)"));
+                "https://en.wikipedia.org/wiki/Neo_(The_Matrix)", 1199, 1200));
     }
 
     @Test
@@ -41,5 +42,18 @@ class EditTest {
         assertThat(edit.type()).isEqualTo("categorize");
         assertThat(edit.sizeChange()).isZero();
         assertThat(edit.bot()).isFalse();
+        assertThat(edit.oldRevision()).isZero();
+        assertThat(edit.newRevision()).isZero();
+    }
+
+    @Test
+    void aNewPageHasNoOldRevision() {
+        Edit edit = Edit.from(json.readTree("""
+                {"wiki":"enwiki","title":"Nebuchadnezzar","user":"Tank","type":"new",
+                 "length":{"new":300},"revision":{"new":42},"meta":{"uri":"https://en.wikipedia.org/wiki/Nebuchadnezzar"}}
+                """));
+
+        assertThat(edit.oldRevision()).isZero();
+        assertThat(edit.newRevision()).isEqualTo(42);
     }
 }

@@ -18,6 +18,8 @@
   --glow: 0 0 6px rgba(0, 255, 65, .55), 0 0 22px rgba(0, 255, 65, .18);
   --text-glow: 0 0 6px rgba(0, 255, 65, .6);
   --mono: "Share Tech Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --add: 0, 255, 65;     /* what an edit added: the trail itself */
+  --del: 255, 77, 109;   /* what an edit removed: a coral red that sits next to the green */
 }
 
 *,
@@ -604,6 +606,15 @@ body.entered .repos {
 
 @keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
 
+/* the page, with the change pill floating over its top corner */
+.wb-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
 .wb-page {
   flex: 1;
   min-height: 0;
@@ -834,6 +845,91 @@ body.entered .repos {
 
 .wb-body img.wb-math-block { display: block; margin: .6em auto; }
 
+/* What an edit changed. A see-through tint, so the green text still reads; it flashes when the
+   page glides to it, then rests faintly so it can still be found. */
+.wb-body .wb-diff {
+  padding: 0 1px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.wb-body mark.wb-diff-add {
+  color: inherit;
+  background-color: rgba(var(--add), .16);
+  box-shadow: inset 0 -1px rgba(var(--add), .55);
+}
+
+.wb-body del.wb-diff-del {
+  color: #ff8fa3;
+  background-color: rgba(var(--del), .14);
+  box-shadow: inset 0 -1px rgba(var(--del), .5);
+  text-decoration: line-through rgba(var(--del), .8);
+  text-shadow: 0 0 6px rgba(var(--del), .45);
+}
+
+.wb-body .wb-diff-add.wb-flash { animation: wb-flash-add 1.8s ease-out; }
+.wb-body .wb-diff-del.wb-flash { animation: wb-flash-del 1.8s ease-out; }
+
+@keyframes wb-flash-add {
+  10%, 40%, 70% {
+    color: var(--head);
+    background-color: rgba(var(--add), .42);
+    box-shadow: 0 0 16px rgba(var(--add), .6), inset 0 -1px rgba(var(--add), .9);
+  }
+  25%, 55% { background-color: rgba(var(--add), .14); }
+}
+
+@keyframes wb-flash-del {
+  10%, 40%, 70% {
+    color: #ffe0e6;
+    background-color: rgba(var(--del), .42);
+    box-shadow: 0 0 16px rgba(var(--del), .6), inset 0 -1px rgba(var(--del), .9);
+  }
+  25%, 55% { background-color: rgba(var(--del), .14); }
+}
+
+/* the pill that steps between changes */
+.wb-changes {
+  position: absolute;
+  top: 12px;
+  right: 24px;                       /* clear of the scrollbar */
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 4px 4px 12px;
+  border: 1px solid var(--mid);
+  background: rgba(0, 0, 0, .9);
+  box-shadow: 0 0 10px rgba(0, 255, 65, .25);
+  font-size: 11px;
+  letter-spacing: .24em;
+  text-transform: uppercase;
+  text-shadow: var(--text-glow);
+  white-space: nowrap;
+  animation: wb-pill-in .3s ease-out;
+}
+
+.wb-changes[hidden],
+.wb-changes .wb-btn[hidden] { display: none; }
+
+.wb-changes:not(.arrows) { padding: 8px 12px; }
+.wb-changes-count { margin-right: 4px; }
+.wb-changes .wb-btn { width: 28px; height: 28px; }
+.wb-changes .wb-btn svg { width: 16px; height: 16px; }
+
+.wb-changes.busy .wb-changes-count::after {
+  content: "";
+  display: inline-block;
+  width: .6em;
+  height: 1em;
+  margin-left: .3em;
+  vertical-align: -.15em;
+  background: var(--green);
+  animation: blink 1s steps(1) infinite;
+}
+
+@keyframes wb-pill-in { from { opacity: 0; transform: translateY(-6px); } }
+
 .wb-status {
   margin: 18vh 0 0;
   text-align: center;
@@ -877,6 +973,8 @@ body.entered .repos {
   .wb-btn { width: 40px; height: 40px; }
   .wb-url { height: 40px; padding: 0 10px; font-size: 12px; }
   .wb-page { padding: 20px 16px 40px; }
+  .wb-changes { top: 8px; right: 12px; }
+  .wb-changes .wb-btn { width: 34px; height: 34px; }
   .wb-article { font-size: 14px; }
   .wb-title { font-size: 23px; }
   .wb-body h2 { font-size: 18px; }
@@ -910,7 +1008,10 @@ body.entered .repos {
   #rain, .gate, .repos { transition-duration: 0s; }
   .browser,
   .browser.shown { transform: none; transition: opacity .2s; }
-  .wb-status::after { animation: none; }
+  .wb-status::after,
+  .wb-changes,
+  .wb-changes.busy .wb-changes-count::after,
+  .wb-body .wb-diff.wb-flash { animation: none; }
   .browser.loading .wb-progress::after { width: 100%; opacity: .5; animation: none; }
   .tip,
   .tip.shown { transition: opacity .3s, visibility 0s linear .3s; opacity: 0; }
