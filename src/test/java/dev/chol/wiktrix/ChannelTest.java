@@ -12,18 +12,23 @@ class ChannelTest {
 
     private final JsonMapper json = JsonMapper.builder().build();
 
-    /** A recentchange event. */
+    /** A recentchange event for an article. */
     private JsonNode change(String wiki, String type, boolean bot, String comment) {
+        return change(wiki, type, bot, comment, 0);
+    }
+
+    /** A recentchange event in {@code namespace}. */
+    private JsonNode change(String wiki, String type, boolean bot, String comment, int namespace) {
         return json.readTree("""
-                {"wiki":"%s","type":"%s","bot":%s,"comment":"%s","title":"Zion"}
-                """.formatted(wiki, type, bot, comment));
+                {"wiki":"%s","type":"%s","bot":%s,"comment":"%s","namespace":%d,"title":"Zion"}
+                """.formatted(wiki, type, bot, comment, namespace));
     }
 
     /** A topic-prediction event for an article edit. */
     private JsonNode article(String wiki, String kind, String editor, String... topics) {
         String predictions = String.join(",", Arrays.stream(topics).map(t -> "\"" + t + "\"").toList());
         return json.readTree("""
-                {"wiki_id":"%s","page_change_kind":"%s",
+                {"wiki_id":"%s","page_change_kind":"%s","page":{"namespace_id":0},
                  "revision":{"rev_id":2,"rev_size":120,"editor":%s},
                  "prior_state":{"revision":{"rev_id":1,"rev_size":100}},
                  "predicted_classification":{"predictions":[%s]}}
@@ -42,13 +47,26 @@ class ChannelTest {
     }
 
     @Test
+    void onlyArticlesPass() {
+        for (int namespace : new int[] {1, 2, 3, 4, 10, 14, 15}) {   // talk, user, user talk, project, template, category, category talk
+            assertThat(Channel.ALL.accepts(change("enwiki", "edit", false, "", namespace), "enwiki")).as("ns " + namespace).isFalse();
+        }
+        JsonNode talk = json.readTree("""
+                {"wiki_id":"enwiki","page_change_kind":"edit","page":{"namespace_id":1},
+                 "revision":{"rev_id":2,"rev_size":120},"prior_state":{"revision":{"rev_id":1,"rev_size":100}},
+                 "predicted_classification":{"predictions":["Culture.Sports"]}}
+                """);
+        assertThat(Channel.SPORTS.accepts(talk, "enwiki")).isFalse();
+    }
+
+    @Test
     void articleChannelsNeedAnEditWithARevisionBefore() {
         assertThat(Channel.SPORTS.accepts(article("enwiki", "edit", VETERAN, "Culture.Sports"), "enwiki")).isTrue();
         assertThat(Channel.SPORTS.accepts(article("dewiki", "edit", VETERAN, "Culture.Sports"), "enwiki")).isFalse();
         assertThat(Channel.SPORTS.accepts(article("enwiki", "create", VETERAN, "Culture.Sports"), "enwiki")).isFalse();
 
         JsonNode noPrior = json.readTree("""
-                {"wiki_id":"enwiki","page_change_kind":"edit","revision":{"rev_id":2,"rev_size":120},
+                {"wiki_id":"enwiki","page_change_kind":"edit","page":{"namespace_id":0},"revision":{"rev_id":2,"rev_size":120},
                  "predicted_classification":{"predictions":["Culture.Sports"]}}
                 """);
         assertThat(Channel.SPORTS.accepts(noPrior, "enwiki")).isFalse();

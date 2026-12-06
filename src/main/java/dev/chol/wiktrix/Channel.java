@@ -10,7 +10,7 @@ import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
 /**
- * What the rain is tuned to. ALL is every edit to the wiki. Topics and regions come from the
+ * What the rain is tuned to. Only article edits ever pass (no talk, user or category pages); ALL is every one of them. Topics and regions come from the
  * machine-learning model Wikimedia runs on every article edit; signals pick edits by who made
  * them or why.
  */
@@ -48,23 +48,29 @@ enum Channel {
     /** The two Wikimedia streams the channels read. Both are public; neither needs a key. */
     enum Feed {
 
-        /** Every change on every wiki. Only edits pass: they're the ones with a before and after to show. */
+        /** Every change on every wiki. Only article edits pass: they have a before and after to show, and they're the pages people read. */
         RECENT("/recentchange", Edit::from) {
             @Override
             boolean isEdit(JsonNode event, String wiki) {
-                return wiki.equals(event.path("wiki").asString("")) && "edit".equals(event.path("type").asString(""));
+                return wiki.equals(event.path("wiki").asString(""))
+                        && "edit".equals(event.path("type").asString(""))
+                        && event.path("namespace").asInt(-1) == ARTICLE_NAMESPACE;
             }
         },
 
-        /** One event per article edit, labelled with the topics the model sees in the article. */
+        /** One event per article edit, labelled with the topics the model sees in the article. Only article edits pass, as above. */
         ARTICLES("/mediawiki.page_outlink_topic_prediction_change.v1", Edit::fromPrediction) {
             @Override
             boolean isEdit(JsonNode event, String wiki) {
                 return wiki.equals(event.path("wiki_id").asString(""))
                         && "edit".equals(event.path("page_change_kind").asString(""))
+                        && event.path("page").path("namespace_id").asInt(-1) == ARTICLE_NAMESPACE
                         && event.path("prior_state").path("revision").has("rev_size");
             }
         };
+
+        /** MediaWiki's main namespace: the articles. Talk, User, Category and the rest are 1 and up. */
+        private static final int ARTICLE_NAMESPACE = 0;
 
         private final String path;
         private final Function<JsonNode, Edit> reader;
